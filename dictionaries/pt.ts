@@ -90,6 +90,15 @@ export const dictionary = {
     viewLess: "Ver menos",
     roles: [
       {
+        role: "Engenheira de Software Sênior",
+        company: "Itaú Unibanco",
+        url: "https://www.itau.com.br",
+        period: "MAI 2026 - Atual",
+        description:
+          "Atua como engenheira de software sênior no Itaú Unibanco, maior banco privado do Brasil, em São Paulo, no modelo híbrido. Desenvolve soluções de software com Angular, em colaboração com times de produto, design e backend.",
+        technologies: ["Angular"],
+      },
+      {
         role: "Engenheira Front-End Sênior",
         company: "Cast Group",
         period: "AGO 2025 – JAN 2025",

@@ -90,6 +90,15 @@ export const dictionary = {
     viewLess: "View less",
     roles: [
       {
+        role: "Senior Software Engineer",
+        company: "Itaú Unibanco",
+        url: "https://www.itau.com.br",
+        period: "MAY 2026 - Present",
+        description:
+          "Works as a senior software engineer at Itaú Unibanco, Brazil's largest private bank, in São Paulo, on a hybrid model. Builds software solutions with Angular, collaborating with product, design and backend teams.",
+        technologies: ["Angular"],
+      },
+      {
         role: "Co-founder & CTO",
         company: "niido",
         url: "https://niido.app/",
