@@ -68,12 +68,6 @@ export const dictionary = {
         url: "https://thepixiebox.com",
         year: "2026",
       },
-      {
-        name: "Itaú",
-        description: "Large-scale banking systems with an Angular frontend, built through BRQ for Brazil's largest private bank.",
-        url: "https://www.itau.com.br",
-        year: "2020",
-      },
     ],
   },
   // Skills section
