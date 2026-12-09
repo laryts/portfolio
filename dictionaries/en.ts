@@ -62,6 +62,18 @@ export const dictionary = {
         imageUrl: "/images/wandercost.png",
         year: "2026",
       },
+      {
+        name: "PIXIE",
+        description: "Handmade literary gift boxes from São Paulo: a book, a drink, a sweet, a scent and an object that comes out of the story.",
+        url: "https://thepixiebox.com",
+        year: "2026",
+      },
+      {
+        name: "Itaú",
+        description: "Large-scale banking systems with an Angular frontend, built through BRQ for Brazil's largest private bank.",
+        url: "https://www.itau.com.br",
+        year: "2020",
+      },
     ],
   },
   // Skills section

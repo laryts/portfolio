@@ -62,6 +62,18 @@ export const dictionary = {
         imageUrl: "/images/wandercost.png",
         year: "2026",
       },
+      {
+        name: "PIXIE",
+        description: "Caixas-presente literárias feitas à mão em São Paulo: um livro, uma bebida, um doce, um aroma e um objeto que sai da história.",
+        url: "https://thepixiebox.com",
+        year: "2026",
+      },
+      {
+        name: "Itaú",
+        description: "Sistemas bancários de grande escala com frontend em Angular, desenvolvidos via BRQ para o maior banco privado do Brasil.",
+        url: "https://www.itau.com.br",
+        year: "2020",
+      },
     ],
   },
   // Skills section
