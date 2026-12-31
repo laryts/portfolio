@@ -10,7 +10,7 @@ import { useUpdatePlan, YearBoard } from "./year-board"
 import { WeekDots, weekMessage } from "./year-shared"
 import { AREAS, AREA_IDS, MAX_FOCUS, type AreaId, type Goal, type MonthReview } from "@/lib/life/types"
 import { addDays, formatDayShort, formatMonthTitle, shiftMonth, startOfWeek, todayISO } from "@/lib/life/dates"
-import { daysUntilYear, goalsOfYear, planOf, planYear, weekProgress, yearSummary } from "@/lib/life/year"
+import { daysUntilYear, goalsOfYear, pendingReview, planOf, planYear, weekProgress, yearSummary } from "@/lib/life/year"
 import { reminderCalendar } from "@/lib/life/ics"
 
 type Tab = "semana" | "mural" | "ano"
@@ -393,6 +393,9 @@ export function YearView() {
   const word = planOf(data, year).word
   const { focus } = goalsOfYear(data.goals, year)
   const newGoal = () => setSheet({ open: true, goal: null })
+  // Na virada, a revisão de dezembro pertence ao ano que passou.
+  const review = pendingReview(data, today)
+  const reviewYear = review ? Number(review.slice(0, 4)) : year
 
   return (
     <div>
@@ -424,6 +427,21 @@ export function YearView() {
           </button>
         </div>
       </div>
+
+      {reviewYear < year && (
+        <button
+          type="button"
+          className="l-focus area-mustard mb-4 flex min-h-[44px] w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-sm font-semibold"
+          onClick={() => {
+            haptic(6)
+            setYear(reviewYear)
+            setTab("ano")
+          }}
+        >
+          Antes de seguir: fechar dezembro de {reviewYear}
+          <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+        </button>
+      )}
 
       {tab === "semana" && (
         <div className="space-y-6">
