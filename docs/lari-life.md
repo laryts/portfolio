@@ -48,6 +48,20 @@ Para gerar novas migrações depois de mudar `lib/life/db/schema.ts`: `pnpm db:g
 - `components/life/` — store cliente (`store.tsx`), tema, shell de navegação, primitivos de UI e uma pasta `views/` por módulo.
 - `app/life/` — rota e estilos próprios (`life.css`), com tokens de cor para claro e escuro.
 
+## Meu ano (`#ano`)
+
+Metas, planos e sonhos do ano, pensados para quem esquece e tem dificuldade com constância:
+
+- No máximo 3 metas em foco; o resto espera na fila.
+- Cada meta tem um passo mínimo e uma frequência semanal. Um passo já "salva" a semana; não há sequência que zera.
+- As metas em foco aparecem no topo da tela **Hoje**, marcáveis com um toque.
+- Aba **Mural** (vision board, mood board, palavra do ano e carta) e aba **Ano** (uma casa por semana e revisão mensal).
+- "Adicionar à agenda" baixa um `.ics` com lembrete semanal e revisão mensal.
+
+As metas de ano são itens de `goals` com o campo `year`; mural, palavra, carta e revisões ficam em `years`
+(tabela `life_meta`); as fotos, reduzidas no navegador, ficam em `life_kv` e são servidas por
+`/api/life/images/[id]` somente com sessão válida. Nenhuma migração nova é necessária.
+
 ## Google Calendar
 
 Mostra seus eventos do Google Calendar no `/life` (calendário, agenda do Hoje). É somente leitura:

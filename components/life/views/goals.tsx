@@ -127,7 +127,8 @@ export function GoalsView() {
   const today = todayISO()
   const [sheet, setSheet] = React.useState<{ open: boolean; goal: Goal | null }>({ open: false, goal: null })
 
-  const goals = React.useMemo(() => [...data.goals].sort((a, b) => progressOf(b) - progressOf(a)), [data.goals])
+  // Metas de ano vivem em "Meu ano".
+  const goals = React.useMemo(() => data.goals.filter((g) => !g.year).sort((a, b) => progressOf(b) - progressOf(a)), [data.goals])
   const avg = goals.length ? goals.reduce((s, g) => s + progressOf(g), 0) / goals.length : 0
   const done = goals.filter((g) => progressOf(g) >= 100).length
 

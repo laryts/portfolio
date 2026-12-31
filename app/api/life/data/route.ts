@@ -14,7 +14,7 @@ function errorResponse(error: unknown) {
   }
   if (error instanceof StorageNotConfiguredError) {
     return NextResponse.json(
-      { error: "Armazenamento não configurado. Conecte o Upstash/KV ao projeto." },
+      { error: "Armazenamento não configurado. Configure a DATABASE_URL no projeto." },
       { status: 503, headers: noStore }
     )
   }

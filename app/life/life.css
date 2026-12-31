@@ -234,7 +234,7 @@
 .l-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .l-btn-primary { background: var(--l-ink); color: var(--l-bg); }
 .l-btn-primary:hover { opacity: 0.9; }
-.l-btn-plum { background: var(--l-plum); color: #fff; }
+.l-btn-plum { background: var(--l-plum); color: var(--l-surface); }
 .l-btn-plum:hover { opacity: 0.92; }
 .l-btn-ghost { background: transparent; color: var(--l-ink-2); border-color: var(--l-border-strong); }
 .l-btn-ghost:hover { background: var(--l-surface-2); }

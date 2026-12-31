@@ -81,7 +81,7 @@ export async function loadLifeData(): Promise<LifeData> {
   }
   const meta = await db.select().from(lifeMeta)
   for (const m of meta) {
-    if (m.key === "budgets" || m.key === "readingGoal" || m.key === "updatedAt") doc[m.key] = m.value
+    if (m.key === "budgets" || m.key === "readingGoal" || m.key === "years" || m.key === "updatedAt") doc[m.key] = m.value
   }
   return normalizeLifeData(doc) ?? emptyLifeData()
 }
@@ -117,6 +117,7 @@ export async function saveLifeData(data: LifeData): Promise<void> {
     await tx.insert(lifeMeta).values([
       { key: "budgets", value: data.budgets },
       { key: "updatedAt", value: data.updatedAt },
+      { key: "years", value: data.years },
       ...(data.readingGoal ? [{ key: "readingGoal", value: data.readingGoal }] : []),
     ])
   })
