@@ -48,17 +48,19 @@ export function hasKey(provider: ProviderId): boolean {
 
 export class AiError extends Error {}
 
-export async function chat(choice: ModelChoice, system: string, history: Turn[], execute: Execute): Promise<string> {
+type Spec = { name: string; description: string; schema: Record<string, unknown> }
+
+export async function chat(choice: ModelChoice, system: string, history: Turn[], execute: Execute, specs: Spec[] = TOOLS): Promise<string> {
   if (!hasKey(choice.provider)) throw new AiError(`Falta a variável ${PROVIDERS[choice.provider].key} na Vercel.`)
   return choice.provider === "anthropic"
-    ? chatAnthropic(choice.model, system, history, execute)
-    : chatOpenAI(choice, system, history, execute)
+    ? chatAnthropic(choice.model, system, history, execute, specs)
+    : chatOpenAI(choice, system, history, execute, specs)
 }
 
-async function chatAnthropic(model: string, system: string, history: Turn[], execute: Execute): Promise<string> {
+async function chatAnthropic(model: string, system: string, history: Turn[], execute: Execute, specs: Spec[]): Promise<string> {
   const client = new Anthropic({ timeout: 25_000, maxRetries: 1 })
   const messages: Anthropic.MessageParam[] = history.map((t) => ({ role: t.role, content: t.text }))
-  const tools = TOOLS.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Tool.InputSchema }))
+  const tools = specs.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema as Anthropic.Tool.InputSchema }))
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const response = await client.messages.create({
@@ -94,11 +96,11 @@ interface OpenAIMessage {
 }
 
 // OpenRouter e NVIDIA falam o formato da OpenAI.
-async function chatOpenAI(choice: ModelChoice, system: string, history: Turn[], execute: Execute): Promise<string> {
+async function chatOpenAI(choice: ModelChoice, system: string, history: Turn[], execute: Execute, specs: Spec[]): Promise<string> {
   const provider = PROVIDERS[choice.provider]
   const base = process.env[`${choice.provider.toUpperCase()}_BASE_URL`] || provider.url
   const messages: OpenAIMessage[] = [{ role: "system", content: system }, ...history.map((t) => ({ role: t.role, content: t.text }))]
-  const tools = TOOLS.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } }))
+  const tools = specs.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.schema } }))
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const res = await fetch(`${base}/chat/completions`, {

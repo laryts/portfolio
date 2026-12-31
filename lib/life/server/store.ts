@@ -87,7 +87,7 @@ async function readDocument(db: Db | Tx): Promise<LifeData> {
   }
   const meta = await db.select().from(lifeMeta)
   for (const m of meta) {
-    if (m.key === "budgets" || m.key === "readingGoal" || m.key === "years" || m.key === "updatedAt") doc[m.key] = m.value
+    if (m.key === "budgets" || m.key === "readingGoal" || m.key === "years" || m.key === "routine" || m.key === "updatedAt") doc[m.key] = m.value
   }
   return normalizeLifeData(doc) ?? emptyLifeData()
 }
@@ -126,6 +126,7 @@ async function writeDocument(tx: Tx, data: LifeData): Promise<void> {
       { key: "budgets", value: data.budgets },
       { key: "updatedAt", value: data.updatedAt },
       { key: "years", value: data.years },
+      { key: "routine", value: data.routine },
       ...(data.readingGoal ? [{ key: "readingGoal", value: data.readingGoal }] : []),
     ])
 }

@@ -1,7 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { sendBriefing } from "@/lib/life/assistant/telegram"
+import { parseISO } from "@/lib/life/dates"
+import { today } from "@/lib/life/assistant/time"
+import { sendBriefing, sendPlan } from "@/lib/life/assistant/telegram"
 
 export const dynamic = "force-dynamic"
+export const maxDuration = 60
 
 /** Chamado pelo cron da Vercel (vercel.json) com o CRON_SECRET. */
 export async function GET(request: NextRequest) {
@@ -12,5 +15,6 @@ export async function GET(request: NextRequest) {
   const chatId = process.env.TELEGRAM_CHAT_ID
   if (!chatId) return NextResponse.json({ skipped: "TELEGRAM_CHAT_ID não configurado" })
   await sendBriefing(chatId)
+  if (parseISO(today()).getDay() === 0) await sendPlan(chatId)
   return NextResponse.json({ ok: true })
 }

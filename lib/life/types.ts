@@ -77,6 +77,12 @@ export interface YearPlan {
   reviews: MonthReview[]
 }
 
+/** Algo que ela contou sobre a própria rotina; o assistente usa para propor horários. */
+export interface RoutineNote {
+  id: string
+  text: string
+}
+
 export interface Habit {
   id: string
   name: string
@@ -304,6 +310,7 @@ export interface LifeData {
   books: Book[]
   readingGoal?: number // livros lidos por ano
   years: Record<string, YearPlan>
+  routine: RoutineNote[]
 }
 
 export type ListKey =

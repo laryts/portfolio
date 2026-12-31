@@ -298,6 +298,41 @@ function Reviews({ year }: { year: number }) {
   )
 }
 
+function Routine() {
+  const { data, update } = useLife()
+  const [text, setText] = React.useState("")
+  const save = (e: React.FormEvent) => {
+    e.preventDefault()
+    const value = text.trim()
+    if (!value) return
+    update((prev) => ({ ...prev, routine: [...prev.routine, { id: crypto.randomUUID(), text: value }] }))
+    setText("")
+    haptic(8)
+  }
+  return (
+    <Card>
+      <SectionTitle>Sua rotina</SectionTitle>
+      <p className="l-muted mb-3 text-sm">O assistente do Telegram usa isto para propor horários.</p>
+      {data.routine.length > 0 && (
+        <ul className="mb-3">
+          {data.routine.map((r) => (
+            <li key={r.id} className="flex items-center justify-between gap-3 border-b py-1" style={{ borderColor: "var(--l-border)" }}>
+              <span className="min-w-0 text-[15px]">{r.text}</span>
+              <RowActions label={r.text} onDelete={() => update((prev) => ({ ...prev, routine: prev.routine.filter((x) => x.id !== r.id) }))} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={save} className="flex gap-2">
+        <TextInput aria-label="Algo sobre sua rotina" value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="Ex.: terças eu chego tarde" />
+        <button type="submit" className="l-btn l-btn-plum l-focus shrink-0" aria-label="Guardar">
+          <Plus className="h-4 w-4" aria-hidden />
+        </button>
+      </form>
+    </Card>
+  )
+}
+
 function Reminders({ year }: { year: number }) {
   const [weekday, setWeekday] = React.useState("0")
   const [time, setTime] = React.useState("19:00")
@@ -446,6 +481,7 @@ export function YearView() {
       {tab === "semana" && (
         <div className="space-y-6">
           <WeekTab year={year} onAdd={newGoal} onEdit={(goal) => setSheet({ open: true, goal })} />
+          <Routine />
           <Reminders year={year} />
         </div>
       )}

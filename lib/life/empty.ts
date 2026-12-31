@@ -22,6 +22,7 @@ export function emptyLifeData(): LifeData {
     friends: [],
     books: [],
     years: {},
+    routine: [],
   }
 }
 
@@ -86,6 +87,9 @@ export function normalizeLifeData(input: unknown): LifeData | null {
         reviews: Array.isArray(plan.reviews) ? plan.reviews.filter((r) => r && typeof r.month === "string") : [],
       }
     }
+  }
+  if (Array.isArray(src.routine)) {
+    base.routine = src.routine.filter((r) => r && typeof r.id === "string" && typeof r.text === "string")
   }
   base.updatedAt = typeof src.updatedAt === "string" ? src.updatedAt : base.updatedAt
   return base

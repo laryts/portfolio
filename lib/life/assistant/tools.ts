@@ -191,6 +191,17 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "guardar_sobre_a_rotina",
+    description: "Guarda algo duradouro sobre a rotina ou preferências dela (ex.: 'treino de manhã não funciona'). Não use para tarefas nem para fatos de um dia só.",
+    schema: object({ texto: S }, ["texto"]),
+    run: (data, input) => {
+      const text = need(str(input.texto, 200), "texto")
+      if (data.routine.length >= 40) throw new Error("A lista de rotina está cheia; ela pode apagar itens com /rotina")
+      if (!data.routine.some((r) => r.text.toLowerCase() === text.toLowerCase())) data.routine.push({ id: uid(), text })
+      return { guardado: text }
+    },
+  },
+  {
     name: "guardar_sonho",
     description: "Guarda um sonho ou meta nova na fila do ano (não entra em foco).",
     schema: object({ titulo: S, menor_passo: S }, ["titulo"]),
