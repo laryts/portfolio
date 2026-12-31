@@ -89,3 +89,36 @@ os eventos não são copiados para o app, são buscados a cada abertura.
 Depois de configurar, abra `/life`, vá em **Calendário** e toque em **Conectar Google Calendar**.
 O refresh token é guardado cifrado (AES-256-GCM) no mesmo armazenamento do app.
 Para desconectar, use o botão **Desconectar** na tela de calendário.
+
+## Telegram + IA
+
+Fale com o bot ("gastei 42 no mercado", "lembra de ligar pro vet sexta", "fiz a caminhada") e ele registra no `/life`.
+Todo dia de manhã chega o resumo, com botões para marcar passos e hábitos.
+
+### Configurar (uma vez)
+
+1. No Telegram, fale com **@BotFather**, mande `/newbot` e guarde o token.
+2. Na Vercel (Settings → Environment Variables), crie as variáveis abaixo e faça um novo deploy.
+3. Mande qualquer mensagem ao seu bot: ele responde o seu chat id. Salve em `TELEGRAM_CHAT_ID` e faça o deploy.
+4. Logada no `/life`, abra `/api/telegram/setup` no mesmo navegador.
+
+| Variável | Obrigatória | O que é |
+| --- | --- | --- |
+| `TELEGRAM_BOT_TOKEN` | sim | Token do BotFather. |
+| `TELEGRAM_WEBHOOK_SECRET` | sim | Texto aleatório longo (letras, números, `_`, `-`). |
+| `TELEGRAM_CHAT_ID` | sim | Só essa conversa é atendida. |
+| `ANTHROPIC_API_KEY` | para IA | Chave de API do console da Anthropic (a assinatura do claude.ai não serve). |
+| `OPENROUTER_API_KEY` / `NVIDIA_API_KEY` | não | Outros provedores. |
+| `AI_MODEL` | não | Padrão: `anthropic:claude-haiku-5-5`. |
+| `CRON_SECRET` | para o resumo | Texto aleatório; a Vercel o envia ao cron. |
+| `LIFE_TIMEZONE` | não | Padrão: `America/Sao_Paulo`. |
+
+- Trocar de modelo pelo celular: `/modelo openrouter <id>`, `/modelo nvidia <id>`, `/modelo padrao`. O modelo precisa aceitar ferramentas.
+- O resumo sai às 11h UTC (`vercel.json`); no plano Hobby a Vercel pode atrasar até cerca de uma hora.
+- **Privacidade:** o que você escreve e o que as ferramentas consultam vai para o provedor escolhido. Planos gratuitos costumam registrar ou treinar com os dados.
+- A IA só lê, acrescenta e marca; não apaga.
+
+## Sincronização
+
+O site grava informando a versão de onde partiu (`X-Life-Base`). Se o bot ou outro aparelho gravou antes,
+o servidor responde `409` com a versão atual e o site mescla as duas (`lib/life/merge.ts`).

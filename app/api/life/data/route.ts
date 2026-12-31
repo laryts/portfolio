@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { AuthNotConfiguredError, isAuthenticated } from "@/lib/life/server/auth"
-import { loadLifeData, saveLifeData, StorageNotConfiguredError } from "@/lib/life/server/store"
+import { loadLifeData, saveIfCurrent, StorageNotConfiguredError } from "@/lib/life/server/store"
 import { normalizeLifeData } from "@/lib/life/empty"
 
 export const dynamic = "force-dynamic"
@@ -61,9 +61,11 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Formato de dados inválido" }, { status: 400, headers: noStore })
     }
 
-    data.updatedAt = new Date().toISOString()
-    await saveLifeData(data)
-    return NextResponse.json({ ok: true, updatedAt: data.updatedAt }, { headers: noStore })
+    const saved = await saveIfCurrent(data, request.headers.get("x-life-base") ?? "")
+    if ("conflict" in saved) {
+      return NextResponse.json({ error: "Há mudanças mais novas", data: saved.conflict }, { status: 409, headers: noStore })
+    }
+    return NextResponse.json({ ok: true, updatedAt: saved.updatedAt }, { headers: noStore })
   } catch (error) {
     return errorResponse(error)
   }

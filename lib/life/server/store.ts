@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "fs/promises"
 import path from "path"
-import { asc, eq } from "drizzle-orm"
+import { asc, eq, sql } from "drizzle-orm"
 import { emptyLifeData, normalizeLifeData } from "../empty"
 import { getDb, hasDatabase } from "../db/client"
 import {
@@ -73,7 +73,13 @@ export async function loadLifeData(): Promise<LifeData> {
     return normalizeLifeData(raw) ?? emptyLifeData()
   }
 
-  const db = getDb()
+  return readDocument(getDb())
+}
+
+type Db = ReturnType<typeof getDb>
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0]
+
+async function readDocument(db: Db | Tx): Promise<LifeData> {
   const doc: Record<string, unknown> = {}
   for (const c of COLLECTIONS) {
     const rows = await db.select().from(c.table).orderBy(asc(c.table.position))
@@ -96,8 +102,10 @@ export async function saveLifeData(data: LifeData): Promise<void> {
     return
   }
 
-  const db = getDb()
-  await db.transaction(async (tx) => {
+  await getDb().transaction((tx) => writeDocument(tx, data))
+}
+
+async function writeDocument(tx: Tx, data: LifeData): Promise<void> {
     for (const c of COLLECTIONS) {
       const items = ((data as unknown as Record<string, unknown[]>)[c.key] ?? []) as Record<string, unknown>[]
       // Garante ids únicos (a chave primária não aceita repetidos).
@@ -120,6 +128,50 @@ export async function saveLifeData(data: LifeData): Promise<void> {
       { key: "years", value: data.years },
       ...(data.readingGoal ? [{ key: "readingGoal", value: data.readingGoal }] : []),
     ])
+}
+
+// Fila para o modo arquivo; no Postgres a trava é do próprio banco.
+let devQueue: Promise<unknown> = Promise.resolve()
+
+/**
+ * Lê, decide e grava sem que outra escrita (site ou bot) entre no meio.
+ * `fn` devolve `data` quando há algo para gravar.
+ */
+async function withLock<T>(fn: (current: LifeData) => { data?: LifeData; result: T }): Promise<T> {
+  if (storageMode() !== "postgres") {
+    const run = devQueue.then(async () => {
+      const { data, result } = fn(await loadLifeData())
+      if (data) await saveLifeData(data)
+      return result
+    })
+    devQueue = run.catch(() => {})
+    return run
+  }
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(727001)`)
+    const { data, result } = fn(await readDocument(tx))
+    if (data) await writeDocument(tx, data)
+    return result
+  })
+}
+
+/** Alteração feita no servidor (bot). */
+export function mutateLifeData<T>(fn: (data: LifeData) => T): Promise<T> {
+  return withLock((current) => {
+    const before = JSON.stringify(current)
+    const result = fn(current)
+    if (JSON.stringify(current) === before) return { result }
+    current.updatedAt = new Date().toISOString()
+    return { data: current, result }
+  })
+}
+
+/** Gravação do site: só vale se ele partiu da versão atual; senão devolve a atual para mesclar. */
+export function saveIfCurrent(data: LifeData, base: string): Promise<{ updatedAt: string } | { conflict: LifeData }> {
+  return withLock<{ updatedAt: string } | { conflict: LifeData }>((current) => {
+    if (current.updatedAt !== base) return { result: { conflict: current } }
+    data.updatedAt = new Date().toISOString()
+    return { data, result: { updatedAt: data.updatedAt } }
   })
 }
 
