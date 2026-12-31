@@ -19,6 +19,7 @@ import {
   Plane,
   RefreshCw,
   ShoppingBasket,
+  Sparkles,
   Sun,
   Target,
   CalendarCheck,
@@ -34,6 +35,7 @@ import { useLifeTheme, type LifeTheme } from "./theme"
 
 export type ViewId =
   | "hoje"
+  | "ano"
   | "tarefas"
   | "metas"
   | "habitos"
@@ -59,6 +61,7 @@ interface ViewMeta {
 
 export const VIEWS: ViewMeta[] = [
   { id: "hoje", label: "Hoje", icon: House, group: "Dia a dia" },
+  { id: "ano", label: "Meu ano", icon: Sparkles, group: "Dia a dia" },
   { id: "tarefas", label: "Tarefas", icon: CheckSquare, group: "Dia a dia" },
   { id: "calendario", label: "Calendário", icon: CalendarDays, group: "Dia a dia" },
   { id: "habitos", label: "Hábitos", icon: CalendarCheck, group: "Dia a dia" },
@@ -76,7 +79,7 @@ export const VIEWS: ViewMeta[] = [
   { id: "momentos", label: "Momentos", icon: NotebookPen, group: "Pessoas & mente" },
 ]
 
-const MOBILE_PRIMARY: ViewId[] = ["hoje", "tarefas", "habitos", "financas"]
+const MOBILE_PRIMARY: ViewId[] = ["hoje", "ano", "tarefas", "habitos"]
 
 export function viewFromHash(hash: string): ViewId {
   const id = hash.replace("#", "") as ViewId

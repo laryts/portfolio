@@ -22,9 +22,11 @@ import { PeopleView } from "./views/people"
 import { TripsView } from "./views/trips"
 import { HomeCareView } from "./views/home-care"
 import { GroceriesView } from "./views/groceries"
+import { YearView } from "./views/year"
 
 const VIEW_COMPONENTS: Record<ViewId, React.ComponentType> = {
   hoje: HomeView,
+  ano: YearView,
   tarefas: TasksView,
   metas: GoalsView,
   leitura: ReadingView,
@@ -162,7 +164,7 @@ function Gate() {
           <p className="l-ink-2 text-sm leading-relaxed">{errorMessage}</p>
           <ul className="l-muted list-disc space-y-1 pl-5 text-sm">
             <li><code>LIFE_PASSCODE</code>: a senha de acesso.</li>
-            <li><code>UPSTASH_REDIS_REST_URL</code> e <code>UPSTASH_REDIS_REST_TOKEN</code> (ou <code>KV_REST_API_URL</code> / <code>KV_REST_API_TOKEN</code>): onde seus dados ficam salvos.</li>
+            <li><code>DATABASE_URL</code>: o Postgres onde seus dados ficam salvos.</li>
           </ul>
           <button type="button" className="l-btn l-btn-ghost l-focus" onClick={retry}>Verificar de novo</button>
         </div>

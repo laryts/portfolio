@@ -1,4 +1,4 @@
-import type { LifeData } from "./types"
+import type { LifeData, YearPlan } from "./types"
 
 export function emptyLifeData(): LifeData {
   return {
@@ -21,6 +21,8 @@ export function emptyLifeData(): LifeData {
     trips: [],
     friends: [],
     books: [],
+    years: {},
+    routine: [],
   }
 }
 
@@ -73,6 +75,21 @@ export function normalizeLifeData(input: unknown): LifeData | null {
   }
   if (typeof src.readingGoal === "number" && src.readingGoal > 0 && src.readingGoal <= 1000) {
     base.readingGoal = Math.round(src.readingGoal)
+  }
+  if (src.years && typeof src.years === "object" && !Array.isArray(src.years)) {
+    for (const [year, value] of Object.entries(src.years as Record<string, unknown>)) {
+      if (!/^\d{4}$/.test(year) || !value || typeof value !== "object") continue
+      const plan = value as Partial<YearPlan>
+      base.years[year] = {
+        word: typeof plan.word === "string" ? plan.word : undefined,
+        letter: typeof plan.letter === "string" ? plan.letter : undefined,
+        board: Array.isArray(plan.board) ? plan.board.filter((i) => i && typeof i.id === "string") : [],
+        reviews: Array.isArray(plan.reviews) ? plan.reviews.filter((r) => r && typeof r.month === "string") : [],
+      }
+    }
+  }
+  if (Array.isArray(src.routine)) {
+    base.routine = src.routine.filter((r) => r && typeof r.id === "string" && typeof r.text === "string")
   }
   base.updatedAt = typeof src.updatedAt === "string" ? src.updatedAt : base.updatedAt
   return base

@@ -1,0 +1,59 @@
+import { timingSafeEqual } from "crypto"
+import { after, NextResponse, type NextRequest } from "next/server"
+import { readRaw, writeRaw } from "@/lib/life/server/store"
+import { handleButton, handleMessage, send } from "@/lib/life/assistant/telegram"
+
+export const dynamic = "force-dynamic"
+export const maxDuration = 60
+
+interface Update {
+  update_id: number
+  message?: { text?: string; chat: { id: number; type: string } }
+  callback_query?: { id: string; data?: string; message?: { message_id: number; chat: { id: number; type: string } } }
+}
+
+function validSecret(received: string | null): boolean {
+  const expected = process.env.TELEGRAM_WEBHOOK_SECRET
+  if (!expected || !received) return false
+  const a = Buffer.from(received)
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+export async function POST(request: NextRequest) {
+  if (!validSecret(request.headers.get("x-telegram-bot-api-secret-token"))) {
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
+  }
+  const update = (await request.json().catch(() => null)) as Update | null
+  const chat = update?.message?.chat ?? update?.callback_query?.message?.chat
+  if (!update || !chat || chat.type !== "private") return NextResponse.json({ ok: true })
+
+  const owner = process.env.TELEGRAM_CHAT_ID
+  if (String(chat.id) !== owner) {
+    // Antes de configurar o dono, só informa o próprio id de quem escreveu.
+    if (!owner && update.message) after(() => send(chat.id, `Seu chat id é ${chat.id}. Coloque em TELEGRAM_CHAT_ID na Vercel.`))
+    return NextResponse.json({ ok: true })
+  }
+
+  // O Telegram reenvia quando demora: cada atualização é tratada uma vez.
+  const last = Number((await readRaw("tg:last_update")) ?? 0)
+  if (update.update_id <= last) return NextResponse.json({ ok: true })
+  await writeRaw("tg:last_update", String(update.update_id))
+
+  // Responde já e trabalha depois.
+  after(async () => {
+    try {
+      const button = update.callback_query
+      if (button?.data && button.message) {
+        await handleButton({ id: button.id, data: button.data, chatId: chat.id, messageId: button.message.message_id })
+      } else if (update.message?.text) {
+        await handleMessage(chat.id, update.message.text)
+      } else if (update.message) {
+        await send(chat.id, "Por enquanto só entendo texto.")
+      }
+    } catch (error) {
+      console.error("[life] telegram", error instanceof Error ? error.message : error)
+    }
+  })
+  return NextResponse.json({ ok: true })
+}

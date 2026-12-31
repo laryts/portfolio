@@ -22,6 +22,7 @@ import {
 } from "@/lib/life/selectors"
 import { cn } from "@/lib/utils"
 import { ProgressRing } from "./shared"
+import { FocusToday } from "./year-home"
 import { googleLocalDate, googleLocalTime, useGoogleCalendar } from "../google-calendar"
 import type { AreaId } from "@/lib/life/types"
 
@@ -137,7 +138,7 @@ export function HomeView() {
     .filter((w) => w.status === "quero")
     .sort((a, b) => a.priority - b.priority || a.priceCents - b.priceCents)
     .slice(0, 3)
-  const topGoals = data.goals.slice(0, 3)
+  const topGoals = data.goals.filter((g) => !g.year).slice(0, 3)
   const groceriesOpen = data.groceries.filter((g) => !g.done).length
 
   const submitQuick = (e: React.FormEvent) => {
@@ -197,6 +198,8 @@ export function HomeView() {
           </button>
         </form>
       </header>
+
+      <FocusToday />
 
       {!hasAnything && (
         <Card tint className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -402,6 +405,7 @@ export function HomeView() {
         </Card>
 
         {/* Leitura */}
+        {data.books.length > 0 && (
         <Card>
           <WidgetHead eyebrow="Leitura" title={data.books.filter((b) => b.status === "lendo").length ? "Lendo agora" : "Nenhum livro em curso"} to="leitura" />
           {(() => {
@@ -432,8 +436,10 @@ export function HomeView() {
             )
           })()}
         </Card>
+        )}
 
         {/* Finanças do mês */}
+        {data.transactions.length > 0 && (
         <Card>
           <WidgetHead eyebrow="Finanças" title="Neste mês" to="financas" />
           <div className="grid grid-cols-3 gap-3">
@@ -460,6 +466,7 @@ export function HomeView() {
             </div>
           )}
         </Card>
+        )}
 
         {/* Agenda */}
         <Card>
@@ -526,6 +533,7 @@ export function HomeView() {
         </Card>
 
         {/* Viagem */}
+        {nextTrip && (
         <Card tint>
           <WidgetHead eyebrow="Próxima viagem" title={nextTrip ? nextTrip.destination : "Nenhuma no radar"} to="viagens" />
           {nextTrip ? (
@@ -545,8 +553,10 @@ export function HomeView() {
             <p className="l-muted text-sm">Quando planejar a próxima, ela aparece aqui com contagem regressiva.</p>
           )}
         </Card>
+        )}
 
         {/* Desejos */}
+        {wishTop.length > 0 && (
         <Card>
           <WidgetHead eyebrow="Wishlist" title="Próximos desejos" to="desejos" />
           {wishTop.length === 0 ? (
@@ -565,8 +575,10 @@ export function HomeView() {
             </ul>
           )}
         </Card>
+        )}
 
         {/* Gatos & casa */}
+        {data.cats.length > 0 && (
         <Card>
           <WidgetHead eyebrow="Gatos" title={data.cats.length ? data.cats.map((c) => c.name).join(" e ") : "Sua família de pets"} to="gatos" />
           {data.cats.length === 0 ? (
@@ -590,8 +602,10 @@ export function HomeView() {
             </ul>
           )}
         </Card>
+        )}
 
         {/* Mercado */}
+        {data.groceries.length > 0 && (
         <Card>
           <WidgetHead eyebrow="Mercado" title={groceriesOpen ? `${groceriesOpen} itens na lista` : "Lista em dia"} to="mercado" />
           <div className="flex items-center gap-4">
@@ -602,6 +616,7 @@ export function HomeView() {
             </div>
           </div>
         </Card>
+        )}
       </div>
 
       {/* Rodapé de contexto */}

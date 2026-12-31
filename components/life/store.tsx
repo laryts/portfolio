@@ -2,11 +2,13 @@
 
 import * as React from "react"
 import { emptyLifeData, normalizeLifeData } from "@/lib/life/empty"
+import { mergeLifeData } from "@/lib/life/merge"
 import type { LifeData, ListKey } from "@/lib/life/types"
 import { uid } from "@/lib/life/format"
 
 const CACHE_KEY = "lari-life:cache:v1"
 const PENDING_KEY = "lari-life:pending:v1"
+const BASE_KEY = "lari-life:base:v1" // última versão confirmada pelo servidor
 const SAVE_DEBOUNCE_MS = 600
 const RETRY_MS = 12_000
 
@@ -29,9 +31,17 @@ interface LifeContextValue {
 
 const LifeContext = React.createContext<LifeContextValue | null>(null)
 
-function readCache(): LifeData | null {
+function writeBase(data: LifeData) {
   try {
-    const raw = window.localStorage.getItem(CACHE_KEY)
+    window.localStorage.setItem(BASE_KEY, JSON.stringify(data))
+  } catch {
+    // sem armazenamento local: a base fica só em memória
+  }
+}
+
+function readCache(key = CACHE_KEY): LifeData | null {
+  try {
+    const raw = window.localStorage.getItem(key)
     return raw ? normalizeLifeData(JSON.parse(raw)) : null
   } catch {
     return null
@@ -64,6 +74,7 @@ export function LifeProvider({ children }: { children: React.ReactNode }) {
 
   const dataRef = React.useRef(data)
   const dirtyRef = React.useRef(false)
+  const baseRef = React.useRef<LifeData | undefined>(undefined)
   const savingRef = React.useRef(false)
   const saveTimer = React.useRef<number | null>(null)
   const retryTimer = React.useRef<number | null>(null)
@@ -87,12 +98,13 @@ export function LifeProvider({ children }: { children: React.ReactNode }) {
   flushRef.current = async () => {
     if (savingRef.current || !dirtyRef.current) return
     savingRef.current = true
+    baseRef.current ??= readCache(BASE_KEY) ?? undefined
     const snapshot = dataRef.current
     setSync("saving")
     try {
       const res = await fetch("/api/life/data", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Life-Base": baseRef.current?.updatedAt ?? "" },
         body: JSON.stringify(snapshot),
       })
       if (res.status === 401) {
@@ -100,22 +112,33 @@ export function LifeProvider({ children }: { children: React.ReactNode }) {
         if (mounted.current) setStatus("locked")
         return
       }
+      if (res.status === 409) {
+        // O bot ou outro aparelho gravou antes: junta as duas mudanças e envia de novo.
+        const body = (await res.json()) as { data?: unknown }
+        const remote = normalizeLifeData(body.data)
+        if (!remote) throw new Error("Falha ao sincronizar")
+        const merged = mergeLifeData(baseRef.current, dataRef.current, remote)
+        baseRef.current = remote
+        writeBase(remote)
+        applyData(merged)
+        writeCache(merged, true)
+        window.setTimeout(() => void flushRef.current(), 0)
+        return
+      }
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { error?: string }
         throw Object.assign(new Error(body.error || "Falha ao salvar"), { status: res.status })
       }
-      const body = (await res.json()) as { updatedAt?: string }
+      const body = (await res.json()) as { updatedAt: string }
+      baseRef.current = { ...snapshot, updatedAt: body.updatedAt }
+      writeBase(baseRef.current)
       // Só marca como salvo se nada mudou durante o envio.
       if (dataRef.current === snapshot) {
         dirtyRef.current = false
-        if (body.updatedAt) {
-          const saved = { ...snapshot, updatedAt: body.updatedAt }
-          dataRef.current = saved
-          writeCache(saved, false)
-          if (mounted.current) setData(saved)
-        } else {
-          writeCache(snapshot, false)
-        }
+        const saved = { ...snapshot, updatedAt: body.updatedAt }
+        dataRef.current = saved
+        writeCache(saved, false)
+        if (mounted.current) setData(saved)
         if (mounted.current) {
           setSync("saved")
           setErrorMessage(null)
@@ -220,16 +243,15 @@ export function LifeProvider({ children }: { children: React.ReactNode }) {
 
       const body = (await res.json()) as { data?: unknown }
       const remote = normalizeLifeData(body.data) ?? emptyLifeData()
-      const cache = readCache()
-
+      // Alterações ainda não enviadas são mescladas com o que veio do servidor.
+      const local = dirtyRef.current ? dataRef.current : hadPending() ? readCache() : null
       let next = remote
-      // Se havia alterações não enviadas neste aparelho, elas prevalecem.
-      if (hadPending() && cache) {
-        next = cache
+      if (local) {
+        next = mergeLifeData(baseRef.current ?? readCache(BASE_KEY) ?? undefined, local, remote)
         dirtyRef.current = true
-      } else if (cache && cache.updatedAt > remote.updatedAt) {
-        next = cache
       }
+      baseRef.current = remote
+      writeBase(remote)
 
       applyData(next)
       writeCache(next, dirtyRef.current)
@@ -347,10 +369,12 @@ export function LifeProvider({ children }: { children: React.ReactNode }) {
       try {
         window.localStorage.removeItem(CACHE_KEY)
         window.localStorage.removeItem(PENDING_KEY)
+        window.localStorage.removeItem(BASE_KEY)
       } catch {
         // ignore
       }
       dirtyRef.current = false
+      baseRef.current = undefined
       applyData(emptyLifeData())
       setStatus("locked")
     }

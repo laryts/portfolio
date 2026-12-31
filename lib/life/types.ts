@@ -42,6 +42,45 @@ export interface Goal {
   target: number
   deadline?: string
   createdAt: string
+  // Metas de ano ("Meu ano"). Sem `year`, é uma meta comum do módulo Metas.
+  year?: number
+  why?: string
+  step?: string // menor passo possível
+  perWeek?: number // 1–7
+  focus?: boolean // no máximo MAX_FOCUS por ano
+  checks?: string[] // dias em que o passo foi feito
+}
+
+export const MAX_FOCUS = 3
+
+export type BoardKind = "visao" | "mood"
+
+export interface BoardItem {
+  id: string
+  board: BoardKind
+  imageId?: string
+  text?: string
+  color?: string // cor de área, para cartões de frase
+}
+
+export interface MonthReview {
+  month: string // "YYYY-MM"
+  worked?: string
+  stuck?: string
+  adjust?: string
+}
+
+export interface YearPlan {
+  word?: string
+  letter?: string
+  board: BoardItem[]
+  reviews: MonthReview[]
+}
+
+/** Algo que ela contou sobre a própria rotina; o assistente usa para propor horários. */
+export interface RoutineNote {
+  id: string
+  text: string
 }
 
 export interface Habit {
@@ -270,6 +309,8 @@ export interface LifeData {
   friends: Friend[]
   books: Book[]
   readingGoal?: number // livros lidos por ano
+  years: Record<string, YearPlan>
+  routine: RoutineNote[]
 }
 
 export type ListKey =

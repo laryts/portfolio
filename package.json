@@ -13,6 +13,7 @@
     "vercel-build": "pnpm db:migrate && next build"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@emotion/is-prop-valid": "1.4.0",
     "@formatjs/intl-localematcher": "0.10.2",
     "@getbrevo/brevo": "^3.0.1",
