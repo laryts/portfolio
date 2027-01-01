@@ -264,12 +264,19 @@ export function Segmented<T extends string | number>({
 
 /** Sheet: bottom-sheet no celular, modal centralizado no desktop. Renderiza fora da árvore, então herda o tema. */
 /** Altura visível da tela (muda quando o teclado abre no iOS/Android). */
-export function useVisibleViewportHeight(): number | null {
-  const [height, setHeight] = React.useState<number | null>(null)
+/**
+ * Área realmente visível (acima do teclado e sem a barra do navegador).
+ * Só devolve valores com o teclado aberto; com ele fechado, o sheet usa o layout normal.
+ */
+export function useKeyboardViewport(): { top: number; height: number } | null {
+  const [box, setBox] = React.useState<{ top: number; height: number } | null>(null)
   React.useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
-    const update = () => setHeight(vv.height)
+    const update = () => {
+      const keyboardOpen = window.innerHeight - vv.height > 120
+      setBox(keyboardOpen ? { top: vv.offsetTop, height: vv.height } : null)
+    }
     update()
     vv.addEventListener("resize", update)
     vv.addEventListener("scroll", update)
@@ -278,7 +285,7 @@ export function useVisibleViewportHeight(): number | null {
       vv.removeEventListener("scroll", update)
     }
   }, [])
-  return height
+  return box
 }
 
 export function Sheet({
@@ -299,7 +306,7 @@ export function Sheet({
   size?: "sm" | "md" | "lg"
 }) {
   const { theme } = useLifeTheme()
-  const visibleHeight = useVisibleViewportHeight()
+  const keyboard = useKeyboardViewport()
   const width = size === "sm" ? "md:max-w-md" : size === "lg" ? "md:max-w-2xl" : "md:max-w-xl"
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -311,6 +318,7 @@ export function Sheet({
           data-theme={theme}
           className={cn(
             "life-root l-sheet-mobile fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-[28px] border-t outline-none shadow-[var(--l-shadow-lg)]",
+            keyboard && "!bottom-auto",
             "md:l-sheet-desktop md:inset-auto md:left-1/2 md:top-1/2 md:max-h-[86vh] md:w-[calc(100%-48px)] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:border",
             width
           )}
@@ -318,8 +326,10 @@ export function Sheet({
             background: "var(--l-surface)",
             borderColor: "var(--l-border)",
             color: "var(--l-ink)",
-            // Com o teclado aberto, a altura útil é a da área visível, não a da tela inteira.
-            maxHeight: visibleHeight ? `${Math.round(visibleHeight * 0.92)}px` : undefined,
+            // Com o teclado aberto, o sheet ocupa exatamente a área visível: nada fica atrás do teclado ou da barra.
+            ...(keyboard
+              ? { top: keyboard.top + 8, height: Math.max(240, keyboard.height - 8), maxHeight: "none" }
+              : {}),
           }}
           onFocusCapture={(e) => {
             const el = e.target as HTMLElement
