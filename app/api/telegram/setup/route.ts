@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { isAuthenticated } from "@/lib/life/server/auth"
 import { telegram } from "@/lib/life/assistant/telegram"
+import { env } from "@/lib/life/server/env"
 
 export const dynamic = "force-dynamic"
 
 /** Abrir uma vez, já logada no /life: liga o bot a este site. */
 export async function GET(request: NextRequest) {
   if (!(await isAuthenticated())) return NextResponse.json({ error: "Entre no /life primeiro" }, { status: 401 })
-  const secret = process.env.TELEGRAM_WEBHOOK_SECRET
-  if (!secret || !process.env.TELEGRAM_BOT_TOKEN) {
+  const secret = env("TELEGRAM_WEBHOOK_SECRET")
+  if (!secret || !env("TELEGRAM_BOT_TOKEN")) {
     return NextResponse.json({ error: "Configure TELEGRAM_BOT_TOKEN e TELEGRAM_WEBHOOK_SECRET" }, { status: 503 })
   }
   try {
