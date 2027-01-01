@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "crypto"
 import { after, NextResponse, type NextRequest } from "next/server"
 import { readRaw, writeRaw } from "@/lib/life/server/store"
+import { env } from "@/lib/life/server/env"
 import { handleButton, handleMessage, send } from "@/lib/life/assistant/telegram"
 
 export const dynamic = "force-dynamic"
@@ -13,7 +14,7 @@ interface Update {
 }
 
 function validSecret(received: string | null): boolean {
-  const expected = process.env.TELEGRAM_WEBHOOK_SECRET
+  const expected = env("TELEGRAM_WEBHOOK_SECRET")
   if (!expected || !received) return false
   const a = Buffer.from(received)
   const b = Buffer.from(expected)
@@ -22,14 +23,20 @@ function validSecret(received: string | null): boolean {
 
 export async function POST(request: NextRequest) {
   if (!validSecret(request.headers.get("x-telegram-bot-api-secret-token"))) {
+    console.warn("[life] telegram: secret não confere (401)")
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
   }
   const update = (await request.json().catch(() => null)) as Update | null
   const chat = update?.message?.chat ?? update?.callback_query?.message?.chat
-  if (!update || !chat || chat.type !== "private") return NextResponse.json({ ok: true })
+  if (!update || !chat || chat.type !== "private") {
+    console.log("[life] telegram: ignorado (sem chat privado)", { hasUpdate: !!update, type: chat?.type })
+    return NextResponse.json({ ok: true })
+  }
 
-  const owner = process.env.TELEGRAM_CHAT_ID
+  const owner = env("TELEGRAM_CHAT_ID")
+  console.log("[life] telegram: recebido", { kind: update.callback_query ? "botao" : "mensagem", ownerSet: !!owner })
   if (String(chat.id) !== owner) {
+    console.log("[life] telegram: chat ignorado (dono não configurado ou diferente)", { ownerSet: !!owner, ownerLength: owner?.length ?? 0 })
     // Antes de configurar o dono, só informa o próprio id de quem escreveu.
     if (!owner && update.message) after(() => send(chat.id, `Seu chat id é ${chat.id}. Coloque em TELEGRAM_CHAT_ID na Vercel.`))
     return NextResponse.json({ ok: true })
@@ -37,7 +44,10 @@ export async function POST(request: NextRequest) {
 
   // O Telegram reenvia quando demora: cada atualização é tratada uma vez.
   const last = Number((await readRaw("tg:last_update")) ?? 0)
-  if (update.update_id <= last) return NextResponse.json({ ok: true })
+  if (update.update_id <= last) {
+    console.log("[life] telegram: atualização repetida, ignorada", { id: update.update_id })
+    return NextResponse.json({ ok: true })
+  }
   await writeRaw("tg:last_update", String(update.update_id))
 
   // Responde já e trabalha depois.
@@ -52,7 +62,7 @@ export async function POST(request: NextRequest) {
         await send(chat.id, "Por enquanto só entendo texto.")
       }
     } catch (error) {
-      console.error("[life] telegram", error instanceof Error ? error.message : error)
+      console.error("[life] telegram: falhou ao responder", error instanceof Error ? error.message : error)
     }
   })
   return NextResponse.json({ ok: true })

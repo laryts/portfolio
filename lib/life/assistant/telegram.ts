@@ -1,6 +1,7 @@
 import { formatDateLong } from "../dates"
 import { habitDone } from "../selectors"
 import { loadLifeData, mutateLifeData, readRaw, writeRaw } from "../server/store"
+import { env } from "../server/env"
 import { AGENDA_TOOL, agenda, agendaForAi, hhmm } from "./agenda"
 import { AiError, chat, currentModel, hasKey, parseModel, PROVIDERS, setModel, type Execute, type ProviderId, type Turn } from "./ai"
 import { briefing, buttonsFor, type Button } from "./briefing"
@@ -11,7 +12,7 @@ import { markStep, TOOLS } from "./tools"
 const HISTORY_KEY = "tg:history"
 
 export async function telegram(method: string, body: Record<string, unknown>): Promise<void> {
-  const token = process.env.TELEGRAM_BOT_TOKEN
+  const token = env("TELEGRAM_BOT_TOKEN")
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN não configurado")
   const base = process.env.TELEGRAM_API_BASE || "https://api.telegram.org"
   const res = await fetch(`${base}/bot${token}/${method}`, {
