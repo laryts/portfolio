@@ -1,6 +1,6 @@
 // Cálculos das metas de ano. A unidade é a semana: perder um dia não zera nada.
 import { addDays, diffDays, startOfWeek, weekDays } from "./dates"
-import type { Goal, LifeData, YearPlan } from "./types"
+import type { Goal, GoalAsk, LifeData, YearPlan } from "./types"
 
 /** Ano mostrado por padrão: em dezembro sem metas no ano atual, já abre o próximo. */
 export function planYear(today: string, goals: Goal[]): number {
@@ -16,6 +16,11 @@ export function planOf(data: LifeData, year: number): YearPlan {
 export function goalsOfYear(goals: Goal[], year: number) {
   const list = goals.filter((g) => g.year === year)
   return { focus: list.filter((g) => g.focus), queue: list.filter((g) => !g.focus) }
+}
+
+/** Sem escolha dela, uma meta "por semana" só é perguntada no domingo. */
+export function askOf(goal: Pick<Goal, "ask" | "title" | "step">): GoalAsk {
+  return goal.ask ?? (/por semana|semanal/i.test(`${goal.title} ${goal.step ?? ""}`) ? "domingo" : "noite")
 }
 
 export function inYear(date: string, year: number): boolean {

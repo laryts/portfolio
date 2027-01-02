@@ -114,7 +114,9 @@ Todo dia de manhã chega o resumo, com botões para marcar passos e hábitos.
 | `LIFE_TIMEZONE` | não | Padrão: `America/Sao_Paulo`. |
 
 - Trocar de modelo pelo celular: `/modelo openrouter <id>`, `/modelo nvidia <id>`, `/modelo padrao`. O modelo precisa aceitar ferramentas.
-- O resumo sai às 11h UTC (`vercel.json`); no plano Hobby a Vercel pode atrasar até cerca de uma hora.
+- **Manhã** (11h UTC, 8h em São Paulo): o que há hoje (agenda do app e do Google, tarefas), sem botões.
+- **Noite** (0h UTC, 21h em São Paulo): botões para marcar o dia (também com `/noite`). Metas semanais só
+  entram no domingo; dá para mudar em cada meta, em **Meu ano**. No plano Hobby a Vercel pode atrasar até cerca de uma hora.
 - **Privacidade:** o que você escreve e o que as ferramentas consultam vai para o provedor escolhido. Planos gratuitos costumam registrar ou treinar com os dados.
 - A IA só lê, acrescenta e marca; não apaga.
 - **Agenda:** a conversa consulta o calendário do app e o Google Calendar (se conectado em **Calendário**).
