@@ -52,9 +52,17 @@ type Spec = { name: string; description: string; schema: Record<string, unknown>
 
 export async function chat(choice: ModelChoice, system: string, history: Turn[], execute: Execute, specs: Spec[] = TOOLS): Promise<string> {
   if (!hasKey(choice.provider)) throw new AiError(`Falta a variável ${PROVIDERS[choice.provider].key} na Vercel.`)
-  return choice.provider === "anthropic"
-    ? chatAnthropic(choice.model, system, history, execute, specs)
-    : chatOpenAI(choice, system, history, execute, specs)
+  try {
+    return choice.provider === "anthropic"
+      ? await chatAnthropic(choice.model, system, history, execute, specs)
+      : await chatOpenAI(choice, system, history, execute, specs)
+  } catch (error) {
+    if (error instanceof AiError) throw error
+    // Erros de conexão ou da API viram uma mensagem que diz o que aconteceu, em vez de um aviso genérico.
+    console.error("[life] ai", choice.provider, error instanceof Error ? error.message : error)
+    if (error instanceof Anthropic.APIError) throw new AiError(`A Anthropic respondeu ${error.status ?? "com erro"}. Veja a chave ou o modelo (/modelo).`)
+    throw new AiError(`Não consegui conectar com ${choice.provider} agora. Tente de novo.`)
+  }
 }
 
 async function chatAnthropic(model: string, system: string, history: Turn[], execute: Execute, specs: Spec[]): Promise<string> {
