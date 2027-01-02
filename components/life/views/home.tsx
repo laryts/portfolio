@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils"
 import { ProgressRing } from "./shared"
 import { FocusToday } from "./year-home"
+import { goalProgress, progressText } from "@/lib/life/goals"
 import { googleLocalDate, googleLocalTime, useGoogleCalendar } from "../google-calendar"
 import type { AreaId } from "@/lib/life/types"
 
@@ -138,7 +139,10 @@ export function HomeView() {
     .filter((w) => w.status === "quero")
     .sort((a, b) => a.priority - b.priority || a.priceCents - b.priceCents)
     .slice(0, 3)
-  const topGoals = data.goals.filter((g) => !g.year).slice(0, 3)
+  // Metas do ano em foco primeiro, depois as de longo prazo.
+  const topGoals = [...data.goals.filter((g) => g.year === Number(today.slice(0, 4)) && g.focus), ...data.goals.filter((g) => !g.year)]
+    .slice(0, 3)
+    .map((g) => ({ goal: g, progress: goalProgress(data, g, today) }))
   const groceriesOpen = data.groceries.filter((g) => !g.done).length
 
   const submitQuick = (e: React.FormEvent) => {
@@ -213,7 +217,7 @@ export function HomeView() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <a href="#metas" className="l-btn l-btn-ghost l-focus">Criar meta</a>
+            <a href="#ano" className="l-btn l-btn-ghost l-focus">Criar meta</a>
             <a href="#habitos" className="l-btn l-btn-ghost l-focus">Criar hábito</a>
           </div>
         </Card>
@@ -382,19 +386,19 @@ export function HomeView() {
 
         {/* Metas */}
         <Card>
-          <WidgetHead eyebrow="Metas" title="Em andamento" to="metas" />
+          <WidgetHead eyebrow="Metas" title="Em andamento" to="ano" />
           {topGoals.length === 0 ? (
             <Empty title="Nenhuma meta criada" text="Defina um alvo com número para acompanhar." />
           ) : (
             <ul className="space-y-4">
-              {topGoals.map((g) => {
-                const pct = g.target > 0 ? (g.current / g.target) * 100 : 0
+              {topGoals.map(({ goal: g, progress }) => {
+                const pct = progress.target > 0 ? Math.min(100, (progress.done / progress.target) * 100) : 0
                 const color = AREAS[g.area].color
                 return (
                   <li key={g.id}>
                     <div className="mb-2 flex items-baseline justify-between gap-3">
                       <p className="truncate text-[14px] font-semibold">{g.title}</p>
-                      <p className="l-muted shrink-0 text-xs font-semibold">{Math.round(pct)}%</p>
+                      <p className="l-muted shrink-0 text-xs font-semibold">{g.year ? progressText(progress) : `${Math.round(pct)}%`}</p>
                     </div>
                     <ProgressBar value={pct} color={color as "teal"} label={g.title} />
                   </li>

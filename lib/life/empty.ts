@@ -1,3 +1,4 @@
+import { migrateGoals } from "./goals"
 import type { LifeData, YearPlan } from "./types"
 
 export function emptyLifeData(): LifeData {
@@ -92,5 +93,5 @@ export function normalizeLifeData(input: unknown): LifeData | null {
     base.routine = src.routine.filter((r) => r && typeof r.id === "string" && typeof r.text === "string")
   }
   base.updatedAt = typeof src.updatedAt === "string" ? src.updatedAt : base.updatedAt
-  return base
+  return migrateGoals(base)
 }

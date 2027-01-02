@@ -21,7 +21,6 @@ import {
   ShoppingBasket,
   Sparkles,
   Sun,
-  Target,
   CalendarCheck,
   Users,
   Wallet,
@@ -37,7 +36,6 @@ export type ViewId =
   | "hoje"
   | "ano"
   | "tarefas"
-  | "metas"
   | "habitos"
   | "financas"
   | "desejos"
@@ -65,7 +63,6 @@ export const VIEWS: ViewMeta[] = [
   { id: "tarefas", label: "Tarefas", icon: CheckSquare, group: "Dia a dia" },
   { id: "calendario", label: "Calendário", icon: CalendarDays, group: "Dia a dia" },
   { id: "habitos", label: "Hábitos", icon: CalendarCheck, group: "Dia a dia" },
-  { id: "metas", label: "Metas", icon: Target, group: "Crescer" },
   { id: "leitura", label: "Leitura", icon: BookOpen, group: "Crescer" },
   { id: "projetos", label: "Projetos", icon: FolderKanban, group: "Crescer" },
   { id: "financas", label: "Finanças", icon: Wallet, group: "Dinheiro" },
@@ -82,7 +79,8 @@ export const VIEWS: ViewMeta[] = [
 const MOBILE_PRIMARY: ViewId[] = ["hoje", "ano", "tarefas", "habitos"]
 
 export function viewFromHash(hash: string): ViewId {
-  const id = hash.replace("#", "") as ViewId
+  // "Metas" agora mora em "Meu ano"; links antigos continuam funcionando.
+  const id = (hash === "#metas" ? "ano" : hash.replace("#", "")) as ViewId
   return VIEWS.some((v) => v.id === id) ? id : "hoje"
 }
 

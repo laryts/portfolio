@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { parseISO } from "@/lib/life/dates"
 import { today } from "@/lib/life/assistant/time"
-import { sendBriefing, sendPlan } from "@/lib/life/assistant/telegram"
+import { sendBriefing, sendMonth, sendWeek } from "@/lib/life/assistant/telegram"
 import { env } from "@/lib/life/server/env"
 
 export const dynamic = "force-dynamic"
@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   const chatId = env("TELEGRAM_CHAT_ID")
   if (!chatId) return NextResponse.json({ skipped: "TELEGRAM_CHAT_ID não configurado" })
   await sendBriefing(chatId, { buttons: false })
-  if (parseISO(today()).getDay() === 0) await sendPlan(chatId)
+  if (today().endsWith("-01")) await sendMonth(chatId)
+  if (parseISO(today()).getDay() === 0) await sendWeek(chatId)
   return NextResponse.json({ ok: true })
 }

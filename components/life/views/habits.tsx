@@ -6,9 +6,11 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { useLife } from "../store"
 import { AREAS, AREA_IDS, type AreaId, type Habit } from "@/lib/life/types"
 import { addDays, diffDays, parseISO, todayISO } from "@/lib/life/dates"
+import { goalProgress, habitWeek, progressText } from "@/lib/life/goals"
 import { habitDone, habitRate, habitStreak } from "@/lib/life/selectors"
-import { AddButton, AreaBadge, Card, Empty, Field, PageHeader, Select, Sheet, TextInput, haptic } from "../ui"
+import { AddButton, AreaBadge, Card, Empty, Field, PageHeader, Segmented, Select, Sheet, TextInput, haptic } from "../ui"
 import { RowActions, useChartPalette } from "./shared"
+import { weekMessage } from "./year-shared"
 import { cn } from "@/lib/utils"
 
 const GRID_DAYS = 21
@@ -17,18 +19,25 @@ function HabitSheet({ open, onOpenChange, habit }: { open: boolean; onOpenChange
   const { add, patch } = useLife()
   const [name, setName] = React.useState("")
   const [area, setArea] = React.useState<AreaId>("saude")
+  const [perWeek, setPerWeek] = React.useState(7)
+  const [goalId, setGoalId] = React.useState("")
+  const { data } = useLife()
+  const yearGoals = data.goals.filter((g) => g.year && g.year >= Number(todayISO().slice(0, 4)))
 
   React.useEffect(() => {
     if (!open) return
     setName(habit?.name ?? "")
     setArea(habit?.area ?? "saude")
+    setPerWeek(habit?.perWeek ?? 7)
+    setGoalId(habit?.goalId ?? "")
   }, [open, habit])
 
   const save = (e?: React.FormEvent) => {
     e?.preventDefault()
     if (!name.trim()) return
-    if (habit) patch("habits", habit.id, { name: name.trim(), area })
-    else add("habits", { name: name.trim(), area, doneDates: [] })
+    const payload = { name: name.trim(), area, perWeek, goalId: goalId || undefined }
+    if (habit) patch("habits", habit.id, payload)
+    else add("habits", { ...payload, doneDates: [] })
     haptic(8)
     onOpenChange(false)
   }
@@ -50,6 +59,16 @@ function HabitSheet({ open, onOpenChange, habit }: { open: boolean; onOpenChange
         <Field label="Hábito">
           <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: caminhar 20 min" maxLength={80} />
         </Field>
+        <div>
+          <p className="l-label">Quantas vezes por semana?</p>
+          <Segmented<number> label="Vezes por semana" value={perWeek} onChange={setPerWeek} options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: `${n}x` }))} />
+        </div>
+        <Field label="Alimenta qual meta?" hint="Opcional">
+          <Select value={goalId} onChange={(e) => setGoalId(e.target.value)}>
+            <option value="">Nenhuma</option>
+            {yearGoals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
+          </Select>
+        </Field>
         <Field label="Área">
           <Select value={area} onChange={(e) => setArea(e.target.value as AreaId)}>
             {AREA_IDS.map((a) => (
@@ -70,6 +89,9 @@ function HabitCard({ habit }: { habit: Habit }) {
   const rate7 = habitRate(habit, 7, today)
   const rate30 = habitRate(habit, 30, today)
   const doneToday = habitDone(habit, today)
+  const week = habitWeek(habit, today)
+  const { data } = useLife()
+  const goal = data.goals.find((g) => g.id === habit.goalId)
 
   const toggleDay = (date: string) => {
     const done = habit.doneDates.includes(date)
@@ -87,6 +109,10 @@ function HabitCard({ habit }: { habit: Habit }) {
         <div className="min-w-0">
           <AreaBadge area={habit.area} />
           <h2 className="l-display mt-3 text-[20px] leading-snug">{habit.name}</h2>
+          <p className="l-muted mt-1 text-xs font-semibold">
+            {weekMessage(week.done, week.target)}
+            {goal && ` · meta: ${goal.title} (${progressText(goalProgress(data, goal, today))})`}
+          </p>
         </div>
         <RowActions
           label={habit.name}

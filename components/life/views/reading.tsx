@@ -151,7 +151,11 @@ function GoalSheet({ open, onOpenChange, goal }: { open: boolean; onOpenChange: 
             className="l-btn l-btn-plum l-focus"
             disabled={n <= 0}
             onClick={() => {
-              update((prev) => ({ ...prev, readingGoal: n }))
+              update((prev) => ({
+                ...prev,
+                readingGoal: n,
+                goals: prev.goals.map((g) => (g.year === new Date().getFullYear() && g.measure === "livros" ? { ...g, target: n } : g)),
+              }))
               haptic(8)
               onOpenChange(false)
             }}
@@ -281,7 +285,9 @@ export function ReadingView() {
   const [importOpen, setImportOpen] = React.useState(false)
 
   const finishedThisYear = data.books.filter((b) => b.status === "lido" && b.finishedAt?.startsWith(year)).length
-  const goal = data.readingGoal
+  // A meta de livros é uma só: se existe em "Meu ano", vale o número de lá.
+  const yearGoal = data.goals.find((g) => g.year === Number(year) && g.measure === "livros" && g.target > 0)
+  const goal = yearGoal?.target ?? data.readingGoal
   const goalPct = goal ? Math.min(100, (finishedThisYear / goal) * 100) : 0
   const pagesThisYear = data.books
     .filter((b) => b.status === "lido" && b.finishedAt?.startsWith(year))

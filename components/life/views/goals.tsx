@@ -1,12 +1,12 @@
 "use client"
 
 import * as React from "react"
-import { Minus, Plus, Target } from "lucide-react"
+import { Minus, Plus } from "lucide-react"
 import { useLife } from "../store"
 import { AREAS, AREA_IDS, type AreaId, type Goal } from "@/lib/life/types"
 import { formatDayShort, diffDays, todayISO } from "@/lib/life/dates"
 import { formatBRL } from "@/lib/life/format"
-import { AddButton, AreaBadge, Card, Empty, Field, PageHeader, ProgressBar, Segmented, Select, Sheet, TextInput, haptic } from "../ui"
+import { AddButton, AreaBadge, Card, Empty, Field, ProgressBar, SectionTitle, Segmented, Select, Sheet, TextInput, haptic } from "../ui"
 import { RowActions, emptyToUndef, parseFloatSafe } from "./shared"
 
 const UNIT_PRESETS = ["R$", "livros", "km", "%", "vezes", "dias"]
@@ -122,6 +122,7 @@ function formatValue(value: number, unit: string) {
   return unit ? `${n} ${unit}` : n
 }
 
+/** Metas sem ano (de longo prazo). Aparecem no fim de "Meu ano". */
 export function GoalsView() {
   const { data, patch, remove } = useLife()
   const today = todayISO()
@@ -129,9 +130,6 @@ export function GoalsView() {
 
   // Metas de ano vivem em "Meu ano".
   const goals = React.useMemo(() => data.goals.filter((g) => !g.year).sort((a, b) => progressOf(b) - progressOf(a)), [data.goals])
-  const avg = goals.length ? goals.reduce((s, g) => s + progressOf(g), 0) / goals.length : 0
-  const done = goals.filter((g) => progressOf(g) >= 100).length
-
   const step = (g: Goal, delta: number) => {
     const next = Math.max(0, +(g.current + delta).toFixed(2))
     patch("goals", g.id, { current: next })
@@ -140,17 +138,10 @@ export function GoalsView() {
 
   return (
     <div>
-      <PageHeader
-        eyebrow="Crescer"
-        title="Metas"
-        description={goals.length ? `Média de ${Math.round(avg)}% · ${done} concluída${done === 1 ? "" : "s"}` : "O que você quer alcançar, com número e prazo."}
-        action={<AddButton label="Nova meta" onClick={() => setSheet({ open: true, goal: null })} />}
-      />
+      <SectionTitle action={<AddButton label="Meta sem ano" onClick={() => setSheet({ open: true, goal: null })} />}>Sem ano definido</SectionTitle>
 
       {goals.length === 0 ? (
-        <Card>
-          <Empty icon={Target} title="Nenhuma meta ainda" text="Comece por uma que você consegue medir." action={<AddButton label="Criar meta" onClick={() => setSheet({ open: true, goal: null })} />} />
-        </Card>
+        <p className="l-muted text-sm">Para o que passa de um ano, como uma reserva ou uma viagem grande.</p>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {goals.map((g) => {

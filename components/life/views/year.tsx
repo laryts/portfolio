@@ -7,37 +7,55 @@ import { useLife } from "../store"
 import { AddButton, AreaBadge, Card, Empty, Field, PageHeader, ProgressBar, Segmented, Select, SectionTitle, Sheet, TextArea, TextInput, haptic } from "../ui"
 import { RowActions, emptyToUndef, parseFloatSafe } from "./shared"
 import { useUpdatePlan, YearBoard } from "./year-board"
-import { WeekDots, weekMessage } from "./year-shared"
-import { AREAS, AREA_IDS, MAX_FOCUS, type AreaId, type Goal, type GoalAsk, type MonthReview } from "@/lib/life/types"
-import { addDays, formatDayShort, formatMonthTitle, shiftMonth, startOfWeek, todayISO } from "@/lib/life/dates"
-import { askOf, daysUntilYear, goalsOfYear, pendingReview, planOf, planYear, weekProgress, yearSummary } from "@/lib/life/year"
+import { HabitToggle } from "./year-shared"
+import { GoalsView } from "./goals"
+import { goalProgress, habitsOf, habitYear, paceText, progressText } from "@/lib/life/goals"
+import { AREAS, AREA_IDS, MAX_FOCUS, type AreaId, type Goal, type GoalMeasure, type MonthReview } from "@/lib/life/types"
+import { formatDayShort, formatMonthTitle, shiftMonth, todayISO } from "@/lib/life/dates"
+import { daysUntilYear, goalsOfYear, pendingReview, planOf, planYear } from "@/lib/life/year"
 import { reminderCalendar } from "@/lib/life/ics"
 
-type Tab = "semana" | "mural" | "ano"
+type Tab = "metas" | "mural" | "ano"
+
+const MEASURES: { value: GoalMeasure; label: string }[] = [
+  { value: "habito", label: "Por um hábito" },
+  { value: "livros", label: "Livros lidos" },
+  { value: "numero", label: "Eu informo" },
+]
+
+/** Vezes por semana que dão conta do número no ano. */
+const weeklyPace = (target: number) => Math.min(7, Math.max(1, Math.ceil(target / 52)))
 
 function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolean; onOpenChange: (o: boolean) => void; goal: Goal | null; year: number; focusFull: boolean }) {
-  const { add, patch } = useLife()
+  const { data, add, patch, update } = useLife()
   const [title, setTitle] = React.useState("")
-  const [step, setStep] = React.useState("")
-  const [perWeek, setPerWeek] = React.useState(2)
-  const [ask, setAsk] = React.useState<GoalAsk | undefined>(undefined)
-  const [why, setWhy] = React.useState("")
-  const [area, setArea] = React.useState<AreaId>("pessoal")
+  const [measure, setMeasure] = React.useState<GoalMeasure>("habito")
   const [target, setTarget] = React.useState("")
   const [unit, setUnit] = React.useState("")
+  const [current, setCurrent] = React.useState("")
+  const [habitName, setHabitName] = React.useState("")
+  const [perWeek, setPerWeek] = React.useState<number | null>(null)
+  const [why, setWhy] = React.useState("")
+  const [area, setArea] = React.useState<AreaId>("pessoal")
+  const linked = goal ? habitsOf(data, goal.id)[0] : undefined
 
   React.useEffect(() => {
     if (!open) return
     setTitle(goal?.title ?? "")
-    setStep(goal?.step ?? "")
-    setPerWeek(goal?.perWeek ?? 2)
-    setAsk(goal?.ask)
-    setWhy(goal?.why ?? "")
-    setArea(goal?.area ?? "pessoal")
+    setMeasure(goal?.measure ?? "habito")
     setTarget(goal?.target ? String(goal.target) : "")
     setUnit(goal?.unit ?? "")
+    setCurrent(goal?.current ? String(goal.current) : "")
+    setHabitName(linked?.name ?? "")
+    setPerWeek(linked?.perWeek ?? null)
+    setWhy(goal?.why ?? "")
+    setArea(goal?.area ?? "pessoal")
+    // `linked` muda a cada marcação; o formulário só reinicia ao abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, goal])
 
+  const targetNum = Math.max(0, parseFloatSafe(target, 0))
+  const times = perWeek ?? (measure === "livros" || !targetNum ? 7 : weeklyPace(targetNum))
   const valid = title.trim().length > 0
 
   const save = (e?: React.FormEvent) => {
@@ -45,16 +63,25 @@ function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolea
     if (!valid) return
     const payload = {
       title: title.trim(),
-      step: emptyToUndef(step),
-      perWeek,
-      ask,
+      measure,
       why: emptyToUndef(why),
       area,
-      target: Math.max(0, parseFloatSafe(target, 0)),
+      target: targetNum,
       unit: unit.trim(),
+      current: Math.max(0, parseFloatSafe(current, 0)),
     }
+    let goalId = goal?.id
     if (goal) patch("goals", goal.id, payload)
-    else add("goals", { ...payload, year, current: 0, checks: [], focus: !focusFull })
+    else {
+      goalId = crypto.randomUUID()
+      const created: Goal = { ...payload, id: goalId, year, focus: !focusFull, createdAt: new Date().toISOString() }
+      update((prev) => ({ ...prev, goals: [created, ...prev.goals] }))
+    }
+    const name = habitName.trim()
+    if (name && measure !== "numero") {
+      if (linked) patch("habits", linked.id, { name, perWeek: times })
+      else add("habits", { name, perWeek: times, goalId, area, doneDates: [] })
+    }
     haptic(8)
     onOpenChange(false)
   }
@@ -64,7 +91,7 @@ function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolea
       open={open}
       onOpenChange={onOpenChange}
       title={goal ? "Editar meta" : `Meta de ${year}`}
-      description={!goal && focusFull ? `Você já tem ${MAX_FOCUS} em foco, então esta entra na fila.` : "Só o primeiro campo é obrigatório."}
+      description={!goal && focusFull ? `Você já tem ${MAX_FOCUS} em foco, então esta entra na fila.` : "Meta é onde você quer chegar. Hábito é o que você faz."}
       footer={
         <>
           <button type="button" className="l-btn l-btn-ghost l-focus" onClick={() => onOpenChange(false)}>Cancelar</button>
@@ -73,28 +100,35 @@ function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolea
       }
     >
       <form onSubmit={save} className="space-y-5 pb-4">
-        <Field label="O que você quer?">
-          <TextInput autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: cuidar do meu corpo" />
+        <Field label="Qual é a meta?">
+          <TextInput autoFocus value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: 250 treinos no ano" />
         </Field>
-        <Field label="Qual o menor passo?" hint="Tão pequeno que dá para fazer num dia ruim.">
-          <TextInput value={step} maxLength={80} onChange={(e) => setStep(e.target.value)} placeholder="Ex.: caminhar 10 minutos" />
-        </Field>
-        <div>
-          <p className="l-label">Quantas vezes por semana?</p>
-          <Segmented<number> label="Vezes por semana" value={perWeek} onChange={setPerWeek} options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: `${n}x` }))} />
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Quanto no ano?">
+            <TextInput inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="250" />
+          </Field>
+          <Field label="De quê?">
+            <TextInput value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} placeholder="treinos" />
+          </Field>
         </div>
         <div>
-          <p className="l-label">Quando o bot pergunta se você fez?</p>
-          <Segmented<GoalAsk>
-            label="Quando perguntar"
-            value={askOf({ ask, title, step })}
-            onChange={setAsk}
-            options={[
-              { value: "noite", label: "Toda noite" },
-              { value: "domingo", label: "Só no domingo" },
-            ]}
-          />
+          <p className="l-label">Como o número anda?</p>
+          <Segmented<GoalMeasure> label="Como medir" value={measure} onChange={setMeasure} options={MEASURES} />
         </div>
+        {measure !== "numero" && (
+          <>
+            <Field label="Qual hábito leva até lá?" hint="É o que você vai marcar no dia.">
+              <TextInput value={habitName} maxLength={80} onChange={(e) => setHabitName(e.target.value)} placeholder={measure === "livros" ? "Ex.: ler 30 páginas" : "Ex.: treinar"} />
+            </Field>
+            <div>
+              <p className="l-label">Quantas vezes por semana?</p>
+              <Segmented<number> label="Vezes por semana" value={times} onChange={setPerWeek} options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: `${n}x` }))} />
+            </div>
+          </>
+        )}
+        <Field label="Já fez antes de começar a marcar?" hint="Opcional. Soma no total.">
+          <TextInput inputMode="decimal" value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="0" />
+        </Field>
         <Field label="Por que isso importa?" hint="Opcional. Ajuda nos dias sem vontade.">
           <TextInput value={why} maxLength={160} onChange={(e) => setWhy(e.target.value)} />
         </Field>
@@ -103,56 +137,58 @@ function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolea
             {AREA_IDS.map((a) => <option key={a} value={a}>{AREAS[a].label}</option>)}
           </Select>
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Número final" hint="Opcional">
-            <TextInput inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="12" />
-          </Field>
-          <Field label="Unidade">
-            <TextInput value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} placeholder="livros" />
-          </Field>
-        </div>
       </form>
     </Sheet>
   )
 }
 
-function FocusCard({ goal, week, onEdit }: { goal: Goal; week: string; onEdit: () => void }) {
-  const { patch, remove } = useLife()
-  const { done, target } = weekProgress(goal, week)
-  const pct = goal.target > 0 ? (goal.current / goal.target) * 100 : 0
+function FocusCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
+  const { data, patch, remove } = useLife()
+  const today = todayISO()
+  const p = goalProgress(data, goal, today)
+  const habits = habitsOf(data, goal.id)
+  const step = (delta: number) => {
+    haptic(delta > 0 ? 8 : 4)
+    patch("goals", goal.id, { current: Math.max(0, goal.current + delta) })
+  }
   return (
     <Card className="flex flex-col gap-4 !p-4 md:!p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <AreaBadge area={goal.area} />
           <h3 className="l-display mt-3 text-[20px] leading-snug">{goal.title}</h3>
-          {goal.step && <p className="mt-1 text-[15px] font-semibold">{goal.step}</p>}
           {goal.why && <p className="l-muted mt-1 text-sm italic">{goal.why}</p>}
         </div>
         <RowActions label={goal.title} onEdit={onEdit} onDelete={() => remove("goals", goal.id)} />
       </div>
 
-      <div className="mt-auto space-y-2">
-        <WeekDots goal={goal} week={week} />
-        <p className="text-xs font-semibold" style={{ color: done ? "var(--l-teal)" : "var(--l-muted)" }}>{weekMessage(done, target)}</p>
+      <div>
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <p className="l-display text-[22px] leading-none">{progressText(p)}</p>
+          <p className="l-muted text-right text-xs font-semibold">{paceText(p)}</p>
+        </div>
+        {p.target > 0 && <ProgressBar value={Math.min(100, (p.done / p.target) * 100)} color={AREAS[goal.area].color as "teal"} label={`${goal.title}: ${progressText(p)}`} />}
       </div>
 
-      {goal.target > 0 && (
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="l-muted mb-1.5 text-xs">{goal.current} de {goal.target} {goal.unit}</p>
-            <ProgressBar value={pct} color={AREAS[goal.area].color as "teal"} label={goal.title} />
-          </div>
-          <button type="button" className="l-btn l-btn-ghost l-focus h-11 px-4" aria-label={`Somar 1 em ${goal.title}`} onClick={() => { haptic(8); patch("goals", goal.id, { current: goal.current + 1 }) }}>
-            <Plus className="h-4 w-4" aria-hidden /> 1
-          </button>
-          {goal.current > 0 && (
-            <button type="button" className="l-btn-icon l-focus -ml-2" aria-label={`Desfazer 1 em ${goal.title}`} onClick={() => patch("goals", goal.id, { current: Math.max(0, goal.current - 1) })}>
-              −1
+      <div className="mt-auto space-y-2">
+        {goal.measure === "numero" ? (
+          <div className="flex items-center gap-2">
+            <button type="button" className="l-btn l-btn-ghost l-focus h-11 px-4" aria-label={`Somar 1 em ${goal.title}`} onClick={() => step(1)}>
+              <Plus className="h-4 w-4" aria-hidden /> 1
             </button>
-          )}
-        </div>
-      )}
+            {goal.current > 0 && (
+              <button type="button" className="l-btn-icon l-focus" aria-label={`Desfazer 1 em ${goal.title}`} onClick={() => step(-1)}>−1</button>
+            )}
+          </div>
+        ) : habits.length ? (
+          habits.map((h) => <HabitToggle key={h.id} habit={h} today={today} />)
+        ) : (
+          <button type="button" className="l-btn l-btn-ghost l-focus h-11 w-full" onClick={onEdit}>Escolher o hábito</button>
+        )}
+        {goal.measure === "livros" && (
+          <a href="#leitura" className="l-focus l-muted inline-flex min-h-[44px] items-center text-xs font-semibold">O número vem dos livros lidos em Leitura</a>
+        )}
+      </div>
 
       <button type="button" className="l-focus l-muted min-h-[44px] self-start text-xs font-semibold" onClick={() => patch("goals", goal.id, { focus: false })}>
         Pausar e mandar para a fila
@@ -161,16 +197,10 @@ function FocusCard({ goal, week, onEdit }: { goal: Goal; week: string; onEdit: (
   )
 }
 
-function WeekTab({ year, onAdd, onEdit }: { year: number; onAdd: () => void; onEdit: (g: Goal) => void }) {
+function GoalsTab({ year, onAdd, onEdit }: { year: number; onAdd: () => void; onEdit: (g: Goal) => void }) {
   const { data, patch, remove } = useLife()
-  const today = todayISO()
-  const first = `${year}-01-01`
-  const anchor = today < first ? first : today > `${year}-12-31` ? `${year}-12-31` : today
-  const [offset, setOffset] = React.useState(0)
-  React.useEffect(() => setOffset(0), [year])
-  const week = addDays(startOfWeek(anchor), offset * 7)
   const { focus, queue } = goalsOfYear(data.goals, year)
-  const wait = daysUntilYear(year, today)
+  const wait = daysUntilYear(year, todayISO())
 
   if (!focus.length && !queue.length) {
     return (
@@ -188,27 +218,13 @@ function WeekTab({ year, onAdd, onEdit }: { year: number; onAdd: () => void; onE
   return (
     <div className="space-y-6">
       <section>
-        <SectionTitle
-          action={
-            <div className="flex items-center">
-              <button type="button" className="l-btn-icon l-focus" aria-label="Semana anterior" disabled={week <= first} onClick={() => setOffset((o) => o - 1)}>
-                <ChevronLeft className="h-5 w-5" aria-hidden />
-              </button>
-              <span className="l-muted min-w-[104px] text-center text-xs font-semibold">{formatDayShort(week)} – {formatDayShort(addDays(week, 6))}</span>
-              <button type="button" className="l-btn-icon l-focus" aria-label="Próxima semana" disabled={offset >= 0} onClick={() => setOffset((o) => o + 1)}>
-                <ChevronRight className="h-5 w-5" aria-hidden />
-              </button>
-            </div>
-          }
-        >
-          Em foco
-        </SectionTitle>
-        {wait > 0 && <p className="l-muted mb-3 text-sm">Os dias liberam em 01/01/{year}. Por enquanto, é só planejar.</p>}
+        <SectionTitle>Em foco</SectionTitle>
+        {wait > 0 && <p className="l-muted mb-3 text-sm">O placar começa em 01/01/{year}. Por enquanto, é só planejar.</p>}
         {focus.length === 0 ? (
           <Card><Empty title="Nada em foco" text="Escolha uma meta da fila abaixo." /></Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {focus.map((g) => <FocusCard key={g.id} goal={g} week={week} onEdit={() => onEdit(g)} />)}
+            {focus.map((g) => <FocusCard key={g.id} goal={g} onEdit={() => onEdit(g)} />)}
           </div>
         )}
       </section>
@@ -224,7 +240,7 @@ function WeekTab({ year, onAdd, onEdit }: { year: number; onAdd: () => void; onE
                 <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-3 last:border-0" style={{ borderColor: "var(--l-border)" }}>
                   <div className="min-w-0 flex-1 basis-40">
                     <p className="text-[15px] font-semibold">{g.title}</p>
-                    <p className="l-muted text-xs">{AREAS[g.area].label}{g.step ? ` · ${g.step}` : ""}</p>
+                    <p className="l-muted text-xs">{AREAS[g.area].label}</p>
                   </div>
                   <button type="button" className="l-btn l-btn-ghost l-focus" disabled={focus.length >= MAX_FOCUS} onClick={() => { haptic(8); patch("goals", g.id, { focus: true }) }}>
                     Colocar em foco
@@ -388,29 +404,27 @@ function Reminders({ year }: { year: number }) {
 function YearTab({ year }: { year: number }) {
   const { data } = useLife()
   const today = todayISO()
-  const { focus, queue } = goalsOfYear(data.goals, year)
-  const goals = [...focus, ...queue.filter((g) => g.checks?.length)]
 
   return (
     <div className="space-y-4">
       <Card>
         <SectionTitle>Semanas do ano</SectionTitle>
         <p className="l-muted mb-4 text-sm">Cada quadrado é uma semana: claro se teve um passo, cheio se bateu o combinado.</p>
-        {goals.length === 0 ? (
-          <Empty title="Ainda sem metas em foco" text="Elas aparecem aqui assim que você escolher." />
+        {data.habits.length === 0 ? (
+          <Empty title="Ainda sem hábitos" text="Eles aparecem aqui assim que você criar." />
         ) : (
           <ul className="space-y-5">
-            {goals.map((g) => {
-              const s = yearSummary(g, year, today)
+            {data.habits.map((g) => {
+              const s = habitYear(g, year, today)
               return (
                 <li key={g.id}>
                   <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
-                    <p className="text-sm font-semibold">{g.title}</p>
+                    <p className="text-sm font-semibold">{g.name}</p>
                     <p className="l-muted text-xs">
                       {s.elapsed ? `presente em ${s.present} de ${s.elapsed} ${s.elapsed === 1 ? "semana" : "semanas"} · ${s.complete} ${s.complete === 1 ? "completa" : "completas"} · ${s.total} ${s.total === 1 ? "passo" : "passos"}` : "começa em janeiro"}
                     </p>
                   </div>
-                  <div role="img" aria-label={`${g.title}: ${s.present} semanas com pelo menos um passo`} className="grid grid-cols-[repeat(18,minmax(0,1fr))] gap-1 md:grid-cols-[repeat(27,minmax(0,1fr))] xl:grid-cols-[repeat(53,minmax(0,1fr))]">
+                  <div role="img" aria-label={`${g.name}: ${s.present} semanas com pelo menos um passo`} className="grid grid-cols-[repeat(18,minmax(0,1fr))] gap-1 md:grid-cols-[repeat(27,minmax(0,1fr))] xl:grid-cols-[repeat(53,minmax(0,1fr))]">
                     {s.weeks.map((w) => (
                       <span
                         key={w.start}
@@ -438,7 +452,7 @@ export function YearView() {
   const { data } = useLife()
   const today = todayISO()
   const [year, setYear] = React.useState(() => planYear(today, data.goals))
-  const [tab, setTab] = React.useState<Tab>("semana")
+  const [tab, setTab] = React.useState<Tab>("metas")
   const [sheet, setSheet] = React.useState<{ open: boolean; goal: Goal | null }>({ open: false, goal: null })
   const word = planOf(data, year).word
   const { focus } = goalsOfYear(data.goals, year)
@@ -452,7 +466,7 @@ export function YearView() {
       <PageHeader
         eyebrow={word ? `Sua palavra: ${word}` : "Metas, planos e sonhos"}
         title={`Meu ${year}`}
-        description="Pouca coisa em foco, um passo pequeno e a semana como medida."
+        description="Pouca coisa em foco. Você marca o hábito, a meta anda sozinha."
         action={<AddButton label="Nova meta" onClick={newGoal} />}
       />
 
@@ -462,7 +476,7 @@ export function YearView() {
           value={tab}
           onChange={setTab}
           options={[
-            { value: "semana", label: "Semana" },
+            { value: "metas", label: "Metas" },
             { value: "mural", label: "Mural" },
             { value: "ano", label: "Ano" },
           ]}
@@ -493,9 +507,12 @@ export function YearView() {
         </button>
       )}
 
-      {tab === "semana" && (
+      {tab === "metas" && (
         <div className="space-y-6">
-          <WeekTab year={year} onAdd={newGoal} onEdit={(goal) => setSheet({ open: true, goal })} />
+          <GoalsTab year={year} onAdd={newGoal} onEdit={(goal) => setSheet({ open: true, goal })} />
+          <section>
+            <GoalsView />
+          </section>
           <Routine />
           <Reminders year={year} />
         </div>
