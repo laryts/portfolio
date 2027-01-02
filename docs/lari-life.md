@@ -125,7 +125,7 @@ Todo dia de manhã chega o resumo, com botões para marcar passos e hábitos.
 - **Manhã** (11h UTC, 8h em São Paulo): o que há hoje (agenda do app e do Google, tarefas), sem botões.
   No domingo, também a semana que vem e a proposta de horários (`/semana`).
 - **Noite** (0h UTC, 21h em São Paulo): botões dos hábitos e o placar do ano (`/noite`). No domingo, também a
-  revisão da semana (`/revisao`) e a pergunta das metas sem hábito.
+  revisão da semana (`/semana`, junto com o que vem) e a pergunta das metas sem hábito.
   Às 22h (1h UTC), se ainda houver hábito por marcar, chega um lembrete curto.
   No dia 1º de manhã chega o mês (`/mes`); no último dia à noite, o fechamento do mês. No plano Hobby a Vercel pode atrasar até cerca de uma hora.
 - **Privacidade:** o que você escreve e o que as ferramentas consultam vai para o provedor escolhido. Planos gratuitos costumam registrar ou treinar com os dados.
