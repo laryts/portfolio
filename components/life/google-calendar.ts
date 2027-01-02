@@ -6,11 +6,13 @@ import { toISO } from "@/lib/life/dates"
 // Mesmo formato devolvido por /api/life/google/events (definido aqui para não importar código de servidor).
 export interface CalendarEvent {
   id: string
+  calendarId: string
   title: string
   allDay: boolean
   date: string
   startAt?: string
   endAt?: string
+  endDate?: string
   link?: string
 }
 
@@ -73,4 +75,20 @@ export function useGoogleCalendar(from: string, to: string) {
   }, [])
 
   return { status, events, error, reload: load, disconnect }
+}
+
+/** Cria, edita ou exclui um evento no Google. Devolve o código de erro quando não dá (ex.: NEEDS_WRITE). */
+export async function writeGoogleEvent(
+  method: "POST" | "PATCH" | "DELETE",
+  body: Record<string, unknown>
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await fetch("/api/life/google/events", {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  })
+  if (res.ok) return { ok: true }
+  const data = (await res.json().catch(() => ({}))) as { error?: string }
+  return { ok: false, error: data.error ?? "FAILED" }
 }
