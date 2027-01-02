@@ -60,7 +60,11 @@ export async function chat(choice: ModelChoice, system: string, history: Turn[],
     if (error instanceof AiError) throw error
     // Erros de conexão ou da API viram uma mensagem que diz o que aconteceu, em vez de um aviso genérico.
     console.error("[life] ai", choice.provider, error instanceof Error ? error.message : error)
-    if (error instanceof Anthropic.APIError) throw new AiError(`A Anthropic respondeu ${error.status ?? "com erro"}. Veja a chave ou o modelo (/modelo).`)
+    if (error instanceof Anthropic.APIError) {
+      // A mensagem da própria API diz o motivo (ex.: parâmetro recusado). Mostrar ajuda a corrigir.
+      const detail = (error.message || "").replace(/\s*\(request_id:[^)]*\)/, "").slice(0, 200)
+      throw new AiError(`A Anthropic respondeu ${error.status ?? "com erro"}: ${detail}`)
+    }
     throw new AiError(`Não consegui conectar com ${choice.provider} agora. Tente de novo.`)
   }
 }
