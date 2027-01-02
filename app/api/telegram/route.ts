@@ -63,7 +63,10 @@ export async function POST(request: NextRequest) {
         await send(chat.id, "Por enquanto só entendo texto.")
       }
     } catch (error) {
-      console.error("[life] telegram: falhou ao responder", error instanceof Error ? error.message : error)
+      const message = error instanceof Error ? error.message : String(error)
+      console.error("[life] telegram: falhou ao responder", message, error instanceof Error ? error.stack : "")
+      // Sem isso a pessoa fica olhando para uma mensagem sem resposta.
+      await send(chat.id, `Não consegui responder agora (${message.slice(0, 200)}). Tente de novo em instantes.`).catch(() => {})
     }
   })
   return NextResponse.json({ ok: true })
