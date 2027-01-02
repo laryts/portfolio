@@ -118,7 +118,8 @@ Todo dia de manhã chega o resumo, com botões para marcar passos e hábitos.
 - **Noite** (0h UTC, 21h em São Paulo): botões para marcar o dia (também com `/noite`). Metas semanais só
   entram no domingo; dá para mudar em cada meta, em **Meu ano**. No plano Hobby a Vercel pode atrasar até cerca de uma hora.
 - **Privacidade:** o que você escreve e o que as ferramentas consultam vai para o provedor escolhido. Planos gratuitos costumam registrar ou treinar com os dados.
-- A IA só lê, acrescenta e marca; não apaga.
+- A IA só lê, acrescenta, marca e renomeia hábitos; não apaga.
+- **Hábitos:** `/habito nome` cria, `/habitos` apaga (com confirmação) e renomear é só pedir.
 - **Agenda:** a conversa consulta o calendário do app e o Google Calendar (se conectado em **Calendário**).
 - **Rotina:** conte preferências ("treino de manhã não funciona"). `/rotina` mostra e apaga; também aparece em **Meu ano**.
 - **Semana:** aos domingos (ou com `/semana`) chega uma proposta de horários para as metas, com Aceitar e Trocar.

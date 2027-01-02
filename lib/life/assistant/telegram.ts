@@ -7,7 +7,8 @@ import { AiError, chat, currentModel, hasKey, parseModel, PROVIDERS, setModel, t
 import { briefing, buttonsFor, nightButtons, type Button } from "./briefing"
 import { answerProposal, buildPlan, planMessage } from "./plan"
 import { today } from "./time"
-import { markStep, TOOLS } from "./tools"
+import type { LifeData } from "../types"
+import { createHabit, markStep, TOOLS } from "./tools"
 
 const HISTORY_KEY = "tg:history"
 
@@ -71,6 +72,14 @@ async function sendRoutine(chatId: string | number): Promise<void> {
   )
 }
 
+function habitsMessage(data: LifeData): { text: string; keyboard: Button[][] } {
+  if (!data.habits.length) return { text: "Você ainda não tem hábitos. Crie assim: /habito beber água", keyboard: [] }
+  return {
+    text: "Seus hábitos.\nNovo: /habito nome\nRenomear: é só me pedir.\n\nToque para apagar:",
+    keyboard: data.habits.map((h) => [{ text: `🗑 ${h.name.slice(0, 40)}`, callback_data: `hd:${h.id}` }]),
+  }
+}
+
 const HELP = `Fale comigo normalmente:
 • "gastei 42 no mercado"
 • "lembra de ligar pro vet sexta"
@@ -81,6 +90,8 @@ Comandos:
 /hoje: resumo do dia com botões (não usa IA)
 /noite: o check antes de dormir
 /semana: proposta de horários para as metas
+/habitos: ver e apagar hábitos
+/habito nome: criar um hábito
 /rotina: o que sei da sua rotina
 /modelo: ver ou trocar o modelo de IA
 /limpar: esquecer a conversa`
@@ -128,6 +139,16 @@ export async function handleMessage(chatId: number, text: string): Promise<void>
   if (command === "/noite") {
     if (!(await sendNightCheck(chatId))) await send(chatId, "Nada para marcar hoje. Bom descanso!")
     return
+  }
+  if (command === "/habitos") {
+    const message = habitsMessage(await loadLifeData())
+    return send(chatId, message.text, message.keyboard)
+  }
+  if (command === "/habito") {
+    const name = args.join(" ").slice(0, 80)
+    if (!name) return send(chatId, "Me diga o nome. Ex.: /habito beber água")
+    const result = await mutateLifeData((data) => createHabit(data, name))
+    return send(chatId, result.criado ? `Criei o hábito "${name}". Ele entra no check da noite.` : `Você já tem "${result.ja_existia}".`)
   }
   if (command === "/rotina") return sendRoutine(chatId)
   if (command === "/semana") {
@@ -202,6 +223,25 @@ export async function handleButton(callback: { id: string; data: string; chatId:
       routine.map((r, i) => [{ text: `🗑 ${i + 1}. ${r.text.slice(0, 40)}`, callback_data: `r:${r.id}` }])
     )
     return
+  }
+  // hd: pede confirmação · hx: apaga · hl: volta para a lista
+  if (kind === "hd" || kind === "hx" || kind === "hl") {
+    const habit = (await loadLifeData()).habits.find((h) => h.id === id)
+    if (kind === "hd" && habit) {
+      await telegram("answerCallbackQuery", { callback_query_id: callback.id })
+      return void (await edit(`Apagar "${habit.name}"? O histórico (dias marcados: ${habit.doneDates.length}) some junto.`, [
+        [{ text: "Sim, apagar", callback_data: `hx:${habit.id}` }],
+        [{ text: "Cancelar", callback_data: "hl" }],
+      ]))
+    }
+    if (kind === "hx") {
+      await mutateLifeData((data) => {
+        data.habits = data.habits.filter((h) => h.id !== id)
+      })
+    }
+    await telegram("answerCallbackQuery", { callback_query_id: callback.id, text: kind === "hx" ? "Apagado" : undefined })
+    const message = habitsMessage(await loadLifeData())
+    return void (await edit(message.text, message.keyboard))
   }
   const now = today()
   let notice = "Não encontrei esse item."
