@@ -26,11 +26,13 @@ function config() {
   const clientId = process.env.GOOGLE_CLIENT_ID
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET
   if (!clientId || !clientSecret) throw new GoogleNotConfiguredError("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET não configurados")
-  const site = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "")
+  // Aceita o domínio com ou sem https://: o Google recusa o redirect_uri sem o protocolo.
+  const absolute = (value: string) => (/^https?:\/\//.test(value) ? value : `https://${value}`).replace(/\/$/, "")
+  const site = absolute(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000")
   return {
     clientId,
     clientSecret,
-    redirectUri: process.env.GOOGLE_REDIRECT_URI || `${site}/api/life/google/callback`,
+    redirectUri: process.env.GOOGLE_REDIRECT_URI ? absolute(process.env.GOOGLE_REDIRECT_URI) : `${site}/api/life/google/callback`,
     authUrl: process.env.GOOGLE_AUTH_URL || "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: process.env.GOOGLE_TOKEN_URL || "https://oauth2.googleapis.com/token",
     apiBase: process.env.GOOGLE_API_BASE || "https://www.googleapis.com",
