@@ -130,6 +130,7 @@ Todo dia de manhã chega o resumo, com botões para marcar passos e hábitos.
   No dia 1º de manhã chega o mês (`/mes`); no último dia à noite, o fechamento do mês. No plano Hobby a Vercel pode atrasar até cerca de uma hora.
 - **Privacidade:** o que você escreve e o que as ferramentas consultam vai para o provedor escolhido. Planos gratuitos costumam registrar ou treinar com os dados.
 - A IA só lê, acrescenta, marca e renomeia hábitos; não apaga.
+- **Google Calendar pelo bot:** lista, cria e edita eventos. Excluir sempre pede um toque de confirmação.
 - **Hábitos:** `/habito nome` cria, `/habitos` apaga (com confirmação) e renomear é só pedir.
 - **Agenda:** a conversa consulta o calendário do app e o Google Calendar (se conectado em **Calendário**).
 - **Rotina:** conte preferências ("treino de manhã não funciona"). `/rotina` mostra e apaga; também aparece em **Meu ano**.
