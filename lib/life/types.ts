@@ -42,18 +42,24 @@ export interface Goal {
   target: number
   deadline?: string
   createdAt: string
-  // Metas de ano ("Meu ano"). Sem `year`, é uma meta comum do módulo Metas.
+  // Metas de ano ("Meu ano"): o destino. O que se marca no dia é o hábito.
   year?: number
   why?: string
-  step?: string // menor passo possível
-  perWeek?: number // 1–7
   focus?: boolean // no máximo MAX_FOCUS por ano
-  ask?: GoalAsk // quando o assistente pergunta se foi feito
-  checks?: string[] // dias em que o passo foi feito
+  measure?: GoalMeasure // de onde vem o progresso; `current` soma o que veio de fora
+  weekly?: Record<string, number> // "numero": resposta de cada semana (chave = segunda-feira)
+  /** @deprecated formato antigo (meta marcada como hábito); só a migração lê. */
+  step?: string
+  /** @deprecated */
+  perWeek?: number
+  /** @deprecated */
+  checks?: string[]
+  /** @deprecated */
+  ask?: "noite" | "domingo"
 }
 
 export const MAX_FOCUS = 3
-export type GoalAsk = "noite" | "domingo"
+export type GoalMeasure = "habito" | "livros" | "numero"
 
 export type BoardKind = "visao" | "mood"
 
@@ -90,6 +96,8 @@ export interface Habit {
   name: string
   area: AreaId
   doneDates: string[]
+  perWeek?: number // 1–7; sem valor = todo dia
+  goalId?: string // meta do ano que este hábito alimenta
   createdAt: string
 }
 

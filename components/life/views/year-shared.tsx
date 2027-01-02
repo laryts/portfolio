@@ -1,22 +1,20 @@
 "use client"
 
-// Peças usadas tanto em "Meu ano" quanto no card da tela Hoje.
+// Peças usadas em "Meu ano", em "Hábitos" e na tela Hoje.
 import * as React from "react"
 import { Check as CheckIcon } from "lucide-react"
 import { useLife } from "../store"
 import { haptic } from "../ui"
-import { inYear, weekProgress } from "@/lib/life/year"
-import { parseISO, todayISO } from "@/lib/life/dates"
-import type { Goal } from "@/lib/life/types"
-import { cn } from "@/lib/utils"
+import { habitWeek } from "@/lib/life/goals"
+import { habitDone } from "@/lib/life/selectors"
+import type { Habit } from "@/lib/life/types"
 
-export function useToggleCheck() {
+export function useToggleHabit() {
   const { patch } = useLife()
   return React.useCallback(
-    (goal: Goal, date: string) => {
-      const checks = goal.checks ?? []
-      const done = checks.includes(date)
-      patch("goals", goal.id, { checks: done ? checks.filter((d) => d !== date) : [...checks, date] })
+    (habit: Habit, date: string) => {
+      const done = habitDone(habit, date)
+      patch("habits", habit.id, { doneDates: done ? habit.doneDates.filter((d) => d !== date) : [...habit.doneDates, date] })
       haptic(done ? 4 : [10, 30, 10])
     },
     [patch]
@@ -30,35 +28,29 @@ export function weekMessage(done: number, target: number): string {
   return `0 de ${target} · um passo já salva a semana`
 }
 
-export function WeekDots({ goal, week }: { goal: Goal; week: string }) {
-  const toggle = useToggleCheck()
-  const today = todayISO()
-  const { days } = weekProgress(goal, week)
+/** Um toque marca o hábito de hoje. */
+export function HabitToggle({ habit, today }: { habit: Habit; today: string }) {
+  const toggle = useToggleHabit()
+  const done = habitDone(habit, today)
+  const week = habitWeek(habit, today)
   return (
-    <div className="grid grid-cols-7 gap-1" role="group" aria-label={`Semana de ${goal.title}`}>
-      {days.map((d) => {
-        const done = goal.checks?.includes(d) ?? false
-        const date = parseISO(d)
-        const disabled = d > today || !inYear(d, goal.year!)
-        return (
-          <button
-            key={d}
-            type="button"
-            disabled={disabled}
-            onClick={() => toggle(goal, d)}
-            aria-pressed={done}
-            aria-label={`${date.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}: ${done ? "feito" : "não feito"}`}
-            className={cn(
-              "l-focus flex min-h-[52px] flex-col items-center justify-center rounded-xl text-[11px] font-semibold uppercase transition-transform active:scale-90 disabled:opacity-40",
-              d === today && "outline outline-2 outline-offset-1 outline-[var(--l-plum)]"
-            )}
-            style={{ background: done ? "var(--l-teal)" : "var(--l-bg-2)", color: done ? "var(--l-surface)" : "var(--l-ink-2)" }}
-          >
-            <span aria-hidden>{date.toLocaleDateString("pt-BR", { weekday: "narrow" })}</span>
-            {done ? <CheckIcon className="h-4 w-4" aria-hidden /> : <span className="text-[13px]">{date.getDate()}</span>}
-          </button>
-        )
-      })}
-    </div>
+    <button
+      type="button"
+      aria-pressed={done}
+      onClick={() => toggle(habit, today)}
+      className="l-focus flex h-full min-h-[64px] w-full items-center gap-3 rounded-2xl border p-3 text-left transition-transform active:scale-[0.98]"
+      style={{ borderColor: done ? "var(--l-teal)" : "var(--l-border)", background: done ? "var(--l-teal-soft)" : "var(--l-surface)" }}
+    >
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2"
+        style={{ borderColor: done ? "var(--l-teal)" : "var(--l-border-strong)", background: done ? "var(--l-teal)" : "transparent", color: "var(--l-surface)" }}
+      >
+        {done && <CheckIcon className="h-4 w-4" aria-hidden />}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[15px] font-semibold leading-snug">{habit.name}</span>
+        <span className="l-muted mt-0.5 block text-xs">{weekMessage(week.done, week.target)}</span>
+      </span>
+    </button>
   )
 }

@@ -1,6 +1,6 @@
-// Cálculos das metas de ano. A unidade é a semana: perder um dia não zera nada.
-import { addDays, diffDays, startOfWeek, weekDays } from "./dates"
-import type { Goal, GoalAsk, LifeData, YearPlan } from "./types"
+// Cálculos de "Meu ano". O progresso das metas fica em goals.ts.
+import { addDays, diffDays } from "./dates"
+import type { Goal, LifeData, YearPlan } from "./types"
 
 /** Ano mostrado por padrão: em dezembro sem metas no ano atual, já abre o próximo. */
 export function planYear(today: string, goals: Goal[]): number {
@@ -18,54 +18,8 @@ export function goalsOfYear(goals: Goal[], year: number) {
   return { focus: list.filter((g) => g.focus), queue: list.filter((g) => !g.focus) }
 }
 
-/** Sem escolha dela, uma meta "por semana" só é perguntada no domingo. */
-export function askOf(goal: Pick<Goal, "ask" | "title" | "step">): GoalAsk {
-  return goal.ask ?? (/por semana|semanal/i.test(`${goal.title} ${goal.step ?? ""}`) ? "domingo" : "noite")
-}
-
 export function inYear(date: string, year: number): boolean {
   return date.startsWith(`${year}-`)
-}
-
-export interface WeekProgress {
-  days: string[]
-  done: number
-  target: number
-}
-
-export function weekProgress(goal: Goal, anyDay: string): WeekProgress {
-  const days = weekDays(anyDay)
-  const year = goal.year ?? Number(anyDay.slice(0, 4))
-  const valid = days.filter((d) => inYear(d, year))
-  const checks = new Set(goal.checks ?? [])
-  return {
-    days,
-    done: valid.filter((d) => checks.has(d)).length,
-    // Semanas cortadas pela virada do ano pedem proporcionalmente menos.
-    target: Math.max(1, Math.min(goal.perWeek ?? 1, valid.length)),
-  }
-}
-
-/** Segundas-feiras de todas as semanas que tocam o ano. */
-export function weeksOfYear(year: number): string[] {
-  const out: string[] = []
-  for (let w = startOfWeek(`${year}-01-01`); w <= `${year}-12-31`; w = addDays(w, 7)) out.push(w)
-  return out
-}
-
-export function yearSummary(goal: Goal, year: number, today: string) {
-  const weeks = weeksOfYear(year).map((start) => {
-    const { done, target } = weekProgress(goal, start)
-    return { start, done, target, started: start <= today && today >= `${year}-01-01` }
-  })
-  const started = weeks.filter((w) => w.started)
-  return {
-    weeks,
-    elapsed: started.length,
-    present: started.filter((w) => w.done > 0).length,
-    complete: started.filter((w) => w.done >= w.target).length,
-    total: (goal.checks ?? []).filter((d) => inYear(d, year)).length,
-  }
 }
 
 /** Mês anterior ainda sem revisão: aparece nos primeiros 7 dias do mês. */

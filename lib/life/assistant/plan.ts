@@ -1,9 +1,10 @@
 // Proposta da semana: a IA escolhe entre horários que o código já sabe que estão livres.
 import { addDays, parseISO, startOfWeek } from "../dates"
 import { uid } from "../format"
-import { goalsOfYear, weekProgress } from "../year"
+import { goalsOfYear } from "../year"
+import { habitWeek } from "../goals"
 import { loadLifeData, mutateLifeData, readRaw, writeRaw } from "../server/store"
-import type { Goal, LifeData } from "../types"
+import type { Habit, LifeData } from "../types"
 import { agenda, freeSlots, hhmm, type Busy, type GoogleState } from "./agenda"
 import { chat, currentModel } from "./ai"
 import type { Button } from "./briefing"
@@ -77,7 +78,7 @@ export function pick(slots: string[], count: number, taken: Set<string>, used: s
   return chosen
 }
 
-async function askAi(data: LifeData, goals: Goal[], slots: string[]): Promise<{ goalId: string; slot: string }[]> {
+async function askAi(data: LifeData, goals: Habit[], slots: string[]): Promise<{ goalId: string; slot: string }[]> {
   const history = await readJson<LogEntry[]>(LOG_KEY, [])
   let suggestions: { goalId: string; slot: string }[] = []
   const tool = {
@@ -95,7 +96,7 @@ async function askAi(data: LifeData, goals: Goal[], slots: string[]): Promise<{ 
     },
   }
   const request = {
-    metas: goals.map((g) => ({ meta_id: g.id, titulo: g.title, passo: g.step, vezes: g.perWeek ?? 1 })),
+    metas: goals.map((h) => ({ meta_id: h.id, titulo: data.goals.find((g) => g.id === h.goalId)?.title, passo: h.name, vezes: h.perWeek ?? 7 })),
     horarios_livres: slots.map((s) => `${s} (${weekday(s.slice(0, 10))})`),
     o_que_ela_contou_da_rotina: (data.routine ?? []).map((r) => r.text),
     respostas_anteriores: history.slice(-30),
@@ -121,7 +122,9 @@ export async function buildPlan(now: string): Promise<Plan | null> {
   const sunday = parseISO(now).getDay() === 0
   const week = startOfWeek(sunday ? addDays(now, 1) : now)
   const year = Number(addDays(week, 6).slice(0, 4))
-  const goals = goalsOfYear(data.goals, year).focus
+  // Agenda os hábitos que alimentam as metas em foco.
+  const focus = new Set(goalsOfYear(data.goals, year).focus.map((g) => g.id))
+  const goals = data.habits.filter((h) => h.goalId && focus.has(h.goalId))
   if (!goals.length) return null
 
   const { items, google } = await agenda(data, week, 7)
@@ -136,13 +139,13 @@ export async function buildPlan(now: string): Promise<Plan | null> {
   const taken = new Set<string>()
   const proposals: Proposal[] = []
   for (const goal of goals) {
-    const progress = weekProgress(goal, week)
+    const progress = habitWeek(goal, week)
     const wanted = Math.max(0, progress.target - progress.done)
     const valid = [...new Set(suggested.filter((s) => s.goalId === goal.id && slots.includes(s.slot) && !taken.has(s.slot)).map((s) => s.slot))].slice(0, wanted)
     const extra = pick(slots, wanted - valid.length, new Set([...taken, ...valid]), valid)
     for (const slot of [...valid, ...extra].sort()) {
       taken.add(slot)
-      proposals.push({ goalId: goal.id, step: goal.step || goal.title, date: slot.slice(0, 10), time: slot.slice(11), status: "aberta", tried: [slot] })
+      proposals.push({ goalId: goal.id, step: goal.name, date: slot.slice(0, 10), time: slot.slice(11), status: "aberta", tried: [slot] })
     }
   }
   if (!proposals.length) return null
@@ -178,7 +181,7 @@ export async function answerProposal(action: string, planId: string, index: numb
   const history = await readJson<LogEntry[]>(LOG_KEY, [])
   const data = await loadLifeData()
   history.push({
-    meta: data.goals.find((g) => g.id === item.goalId)?.title ?? item.step,
+    meta: item.step,
     dia: weekday(item.date),
     hora: item.time,
     resposta: action === "a" ? "aceitou" : "pediu outro",
@@ -189,7 +192,7 @@ export async function answerProposal(action: string, planId: string, index: numb
   if (action === "a") {
     item.status = "aceita"
     await mutateLifeData((d) => {
-      d.events.unshift({ id: uid(), title: item.step, date: item.date, time: item.time, area: d.goals.find((g) => g.id === item.goalId)?.area ?? "pessoal" })
+      d.events.unshift({ id: uid(), title: item.step, date: item.date, time: item.time, area: d.habits.find((h) => h.id === item.goalId)?.area ?? "pessoal" })
     })
     notice = "Marcado no calendário"
   } else {

@@ -1,8 +1,9 @@
 // O que a IA pode fazer. Só ler e acrescentar/marcar: não existe ferramenta que apague.
-import { addDays, todayISO } from "../dates"
+import { addDays } from "../dates"
 import { uid } from "../format"
 import { habitDone, monthTotals, sortTasks, expenseByCategory } from "../selectors"
-import { goalsOfYear, planYear, weekProgress } from "../year"
+import { goalsOfYear, planYear } from "../year"
+import { goalProgress, habitWeek, inferMeasure, paceText, progressText } from "../goals"
 import { AREA_IDS, EXPENSE_CATEGORIES, GROCERY_CATEGORIES, INCOME_CATEGORIES, type AreaId, type LifeData } from "../types"
 
 export interface ToolDef {
@@ -39,14 +40,17 @@ export function overview(data: LifeData, today: string) {
   return {
     hoje: today,
     metas_em_foco: focus.map((g) => {
-      const week = weekProgress(g, today)
-      return { id: g.id, titulo: g.title, passo: g.step, feito_hoje: g.checks?.includes(today) ?? false, semana: `${week.done}/${week.target}` }
+      const p = goalProgress(data, g, today)
+      return { id: g.id, titulo: g.title, progresso: progressText(p), ritmo: paceText(p), medida: g.measure }
     }),
     sonhos_na_fila: queue.map((g) => ({ id: g.id, titulo: g.title })),
     tarefas_abertas: sortTasks(data.tasks.filter((t) => !t.done))
       .slice(0, 25)
       .map((t) => ({ id: t.id, titulo: t.title, prazo: t.due })),
-    habitos: data.habits.map((h) => ({ id: h.id, nome: h.name, feito_hoje: habitDone(h, today) })),
+    habitos: data.habits.map((h) => {
+      const week = habitWeek(h, today)
+      return { id: h.id, nome: h.name, feito_hoje: habitDone(h, today), semana: `${week.done}/${week.target}`, meta_id: h.goalId }
+    }),
     compromissos_14_dias: data.events
       .filter((e) => e.date >= today && e.date <= addDays(today, 14))
       .map((e) => ({ titulo: e.title, data: e.date, hora: e.time })),
@@ -162,10 +166,18 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
-    name: "marcar_passo_da_meta",
-    description: "Marca que o passo de uma meta do ano foi feito em um dia (padrão: hoje).",
-    schema: object({ id: S, data: DAY }, ["id"]),
-    run: (data, input, today) => markStep(data, str(input.id), date(input.data, today), today),
+    name: "somar_na_meta",
+    description: "Soma progresso em uma meta de medida 'numero' (ex.: vendeu 2 caixas). Metas de hábito ou de livros avançam sozinhas: não use nelas.",
+    schema: object({ id: S, quantidade: { type: "number" } }, ["id", "quantidade"]),
+    run: (data, input, today) => {
+      const goal = data.goals.find((g) => g.id === input.id)
+      if (!goal) throw new Error("Meta não encontrada")
+      if (goal.year && goal.measure !== "numero") throw new Error("Essa meta avança pelo hábito ou pelos livros lidos")
+      const amount = Number(input.quantidade)
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000) throw new Error("Quantidade inválida")
+      goal.current += amount
+      return { meta: goal.title, progresso: progressText(goalProgress(data, goal, today)) }
+    },
   },
   {
     name: "marcar_habito",
@@ -182,9 +194,16 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "criar_habito",
-    description: "Cria um hábito diário para marcar. Para apagar um hábito, peça que ela use /habitos.",
-    schema: object({ nome: S }, ["nome"]),
-    run: (data, input) => createHabit(data, str(input.nome, 80)),
+    description: "Cria um hábito para marcar. Use meta_id se ele alimenta uma meta do ano. Para apagar, peça que ela use /habitos.",
+    schema: object({ nome: S, vezes_por_semana: { type: "integer", minimum: 1, maximum: 7 }, meta_id: S }, ["nome"]),
+    run: (data, input) => {
+      const result = createHabit(data, str(input.nome, 80))
+      const habit = data.habits.find((h) => h.name === (result.criado ?? result.ja_existia))!
+      const times = Number(input.vezes_por_semana)
+      if (Number.isInteger(times) && times >= 1 && times <= 7) habit.perWeek = times
+      if (data.goals.some((g) => g.id === input.meta_id)) habit.goalId = String(input.meta_id)
+      return result
+    },
   },
   {
     name: "renomear_habito",
@@ -222,13 +241,13 @@ export const TOOLS: ToolDef[] = [
   {
     name: "guardar_sonho",
     description: "Guarda um sonho ou meta nova na fila do ano (não entra em foco).",
-    schema: object({ titulo: S, menor_passo: S }, ["titulo"]),
+    schema: object({ titulo: S, numero: { type: "number" }, unidade: S }, ["titulo"]),
     run: (data, input, today) => {
       const title = need(str(input.titulo, 120), "titulo")
       const year = planYear(today, data.goals)
       data.goals.unshift({
-        id: uid(), title, step: str(input.menor_passo, 80) || undefined, area: "pessoal", unit: "", current: 0, target: 0,
-        year, perWeek: 2, focus: false, checks: [], createdAt: new Date().toISOString(),
+        id: uid(), title, area: "pessoal", unit: str(input.unidade, 20), current: 0, target: Math.max(0, Number(input.numero) || 0),
+        year, focus: false, measure: inferMeasure({ title, unit: str(input.unidade, 20) }), createdAt: new Date().toISOString(),
       })
       return { guardado: title, ano: year }
     },
@@ -241,14 +260,4 @@ export function createHabit(data: LifeData, name: string) {
   if (existing) return { ja_existia: existing.name }
   data.habits.push({ id: uid(), name, area: "pessoal", doneDates: [], createdAt: new Date().toISOString() })
   return { criado: name }
-}
-
-export function markStep(data: LifeData, id: string, day: string, today = todayISO()) {
-  const goal = data.goals.find((g) => g.id === id && g.year)
-  if (!goal) throw new Error("Meta não encontrada")
-  if (day > today || !day.startsWith(`${goal.year}-`)) throw new Error(`Só dá para marcar dias de ${goal.year} que já chegaram`)
-  goal.checks ??= []
-  if (!goal.checks.includes(day)) goal.checks.push(day)
-  const week = weekProgress(goal, day)
-  return { meta: goal.title, data: day, semana: `${week.done}/${week.target}` }
 }

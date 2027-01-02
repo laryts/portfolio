@@ -9,7 +9,6 @@ import { Shell, viewFromHash, type ViewId } from "./shell"
 import { ErrorState, Skeleton, haptic } from "./ui"
 import { HomeView } from "./views/home"
 import { TasksView } from "./views/tasks"
-import { GoalsView } from "./views/goals"
 import { HabitsView } from "./views/habits"
 import { FinanceView } from "./views/finance"
 import { WishlistView } from "./views/wishlist"
@@ -28,7 +27,6 @@ const VIEW_COMPONENTS: Record<ViewId, React.ComponentType> = {
   hoje: HomeView,
   ano: YearView,
   tarefas: TasksView,
-  metas: GoalsView,
   leitura: ReadingView,
   habitos: HabitsView,
   financas: FinanceView,

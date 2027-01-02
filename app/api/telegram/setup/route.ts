@@ -19,7 +19,9 @@ export async function GET(request: NextRequest) {
       commands: [
         { command: "hoje", description: "Resumo do dia" },
         { command: "noite", description: "Marcar o que fiz hoje" },
-        { command: "semana", description: "Propor horários da semana" },
+        { command: "semana", description: "Organizar a semana" },
+        { command: "revisao", description: "Como foi a semana" },
+        { command: "mes", description: "Organizar o mês" },
         { command: "habitos", description: "Ver e apagar hábitos" },
         { command: "rotina", description: "O que sei da sua rotina" },
         { command: "modelo", description: "Ver ou trocar a IA" },

@@ -50,17 +50,25 @@ Para gerar novas migrações depois de mudar `lib/life/db/schema.ts`: `pnpm db:g
 
 ## Meu ano (`#ano`)
 
-Metas, planos e sonhos do ano, pensados para quem esquece e tem dificuldade com constância:
+Metas, planos e sonhos do ano, pensados para quem esquece e tem dificuldade com constância.
 
-- No máximo 3 metas em foco; o resto espera na fila.
-- Cada meta tem um passo mínimo e uma frequência semanal. Um passo já "salva" a semana; não há sequência que zera.
-- As metas em foco aparecem no topo da tela **Hoje**, marcáveis com um toque.
+**Meta é o destino, hábito é o que se faz.** Só o hábito é marcado; a meta avança sozinha:
+
+| Medida da meta | De onde vem o número |
+| --- | --- |
+| `habito` | dias marcados nos hábitos ligados a ela |
+| `livros` | livros marcados como lidos em **Leitura** |
+| `numero` | botões **+1** no site ou a pergunta de domingo no bot |
+
+- No máximo 3 metas em foco; o resto espera na fila. Metas sem ano aparecem no fim de **Meu ano**.
+- Um passo já "salva" a semana; não há sequência que zera.
+- A tela **Hoje** mostra os hábitos do dia, marcáveis com um toque.
 - Aba **Mural** (vision board, mood board, palavra do ano e carta) e aba **Ano** (uma casa por semana e revisão mensal).
 - "Adicionar à agenda" baixa um `.ics` com lembrete semanal e revisão mensal.
+- Metas antigas (marcadas direto) viram meta + hábito ao carregar (`lib/life/goals.ts`), sem perder as marcações.
 
-As metas de ano são itens de `goals` com o campo `year`; mural, palavra, carta e revisões ficam em `years`
-(tabela `life_meta`); as fotos, reduzidas no navegador, ficam em `life_kv` e são servidas por
-`/api/life/images/[id]` somente com sessão válida. Nenhuma migração nova é necessária.
+Mural, palavra, carta e revisões ficam em `years` (tabela `life_meta`); as fotos, reduzidas no navegador, ficam em
+`life_kv` e são servidas por `/api/life/images/[id]` somente com sessão válida. Nenhuma migração de banco é necessária.
 
 ## Google Calendar
 
@@ -115,15 +123,17 @@ Todo dia de manhã chega o resumo, com botões para marcar passos e hábitos.
 
 - Trocar de modelo pelo celular: `/modelo openrouter <id>`, `/modelo nvidia <id>`, `/modelo padrao`. O modelo precisa aceitar ferramentas.
 - **Manhã** (11h UTC, 8h em São Paulo): o que há hoje (agenda do app e do Google, tarefas), sem botões.
-- **Noite** (0h UTC, 21h em São Paulo): botões para marcar o dia (também com `/noite`). Metas semanais só
-  entram no domingo; dá para mudar em cada meta, em **Meu ano**. No plano Hobby a Vercel pode atrasar até cerca de uma hora.
+  No domingo, também a semana que vem e a proposta de horários (`/semana`).
+- **Noite** (0h UTC, 21h em São Paulo): botões dos hábitos e o placar do ano (`/noite`). No domingo, também a
+  revisão da semana (`/revisao`) e a pergunta das metas sem hábito.
+  Às 22h (1h UTC), se ainda houver hábito por marcar, chega um lembrete curto.
+  No dia 1º de manhã chega o mês (`/mes`); no último dia à noite, o fechamento do mês. No plano Hobby a Vercel pode atrasar até cerca de uma hora.
 - **Privacidade:** o que você escreve e o que as ferramentas consultam vai para o provedor escolhido. Planos gratuitos costumam registrar ou treinar com os dados.
 - A IA só lê, acrescenta, marca e renomeia hábitos; não apaga.
 - **Hábitos:** `/habito nome` cria, `/habitos` apaga (com confirmação) e renomear é só pedir.
 - **Agenda:** a conversa consulta o calendário do app e o Google Calendar (se conectado em **Calendário**).
 - **Rotina:** conte preferências ("treino de manhã não funciona"). `/rotina` mostra e apaga; também aparece em **Meu ano**.
-- **Semana:** aos domingos (ou com `/semana`) chega uma proposta de horários para as metas, com Aceitar e Trocar.
-  O que for aceito entra no calendário do `/life` (não no Google, que é só leitura).
+- **Semana:** o que for aceito na proposta entra no calendário do `/life` (não no Google, que é só leitura).
 
 ## Sincronização
 
