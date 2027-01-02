@@ -17,10 +17,9 @@ export async function GET(request: NextRequest) {
     await telegram("setWebhook", { url, secret_token: secret, allowed_updates: ["message", "callback_query"] })
     await telegram("setMyCommands", {
       commands: [
-        { command: "hoje", description: "Resumo do dia" },
+        { command: "dia", description: "O que tem hoje" },
         { command: "noite", description: "Marcar o que fiz hoje" },
-        { command: "semana", description: "Organizar a semana" },
-        { command: "revisao", description: "Como foi a semana" },
+        { command: "semana", description: "Como foi a semana e o que vem" },
         { command: "mes", description: "Organizar o mês" },
         { command: "habitos", description: "Ver e apagar hábitos" },
         { command: "rotina", description: "O que sei da sua rotina" },
