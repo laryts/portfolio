@@ -79,6 +79,16 @@ export async function sendMonth(chatId: string | number): Promise<void> {
   await send(chatId, monthAhead(data, from, list, google))
 }
 
+/** 22h: só se ainda houver hábito por marcar hoje. Lembrete curto, sem repetir o placar. */
+export async function sendLateReminder(chatId: string | number): Promise<boolean> {
+  const day = today()
+  const data = await loadLifeData()
+  const pending = buttonsFor(data, day, (h) => !habitDone(h, day))
+  if (!pending.length) return false
+  await send(chatId, "Ainda dá tempo de marcar o dia antes de dormir. Se esqueceu algo, é só tocar:", pending)
+  return true
+}
+
 /** A semana pela frente (no domingo, a que começa amanhã) e a proposta de horários. */
 export async function sendWeek(chatId: string | number): Promise<void> {
   const now = today()

@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/life/cron", "schedule": "0 11 * * *" },
-    { "path": "/api/life/cron/night", "schedule": "0 0 * * *" }
+    { "path": "/api/life/cron/night", "schedule": "0 0 * * *" },
+    { "path": "/api/life/cron/late", "schedule": "0 1 * * *" }
   ]
 }
