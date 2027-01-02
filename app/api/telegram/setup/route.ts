@@ -18,7 +18,9 @@ export async function GET(request: NextRequest) {
     await telegram("setMyCommands", {
       commands: [
         { command: "hoje", description: "Resumo do dia" },
+        { command: "noite", description: "Marcar o que fiz hoje" },
         { command: "semana", description: "Propor horários da semana" },
+        { command: "habitos", description: "Ver e apagar hábitos" },
         { command: "rotina", description: "O que sei da sua rotina" },
         { command: "modelo", description: "Ver ou trocar a IA" },
         { command: "limpar", description: "Esquecer a conversa" },

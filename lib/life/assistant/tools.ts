@@ -181,6 +181,24 @@ export const TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "criar_habito",
+    description: "Cria um hábito diário para marcar. Para apagar um hábito, peça que ela use /habitos.",
+    schema: object({ nome: S }, ["nome"]),
+    run: (data, input) => createHabit(data, str(input.nome, 80)),
+  },
+  {
+    name: "renomear_habito",
+    description: "Troca o nome de um hábito, mantendo o histórico.",
+    schema: object({ id: S, nome: S }, ["id", "nome"]),
+    run: (data, input) => {
+      const habit = data.habits.find((h) => h.id === input.id)
+      if (!habit) throw new Error("Hábito não encontrado")
+      const before = habit.name
+      habit.name = need(str(input.nome, 80), "nome")
+      return { de: before, para: habit.name }
+    },
+  },
+  {
     name: "anotar_momento",
     description: "Guarda uma lembrança ou anotação do dia no diário.",
     schema: object({ titulo: S, texto: S }, ["titulo"]),
@@ -216,6 +234,14 @@ export const TOOLS: ToolDef[] = [
     },
   },
 ]
+
+export function createHabit(data: LifeData, name: string) {
+  need(name, "nome")
+  const existing = data.habits.find((h) => h.name.toLowerCase() === name.toLowerCase())
+  if (existing) return { ja_existia: existing.name }
+  data.habits.push({ id: uid(), name, area: "pessoal", doneDates: [], createdAt: new Date().toISOString() })
+  return { criado: name }
+}
 
 export function markStep(data: LifeData, id: string, day: string, today = todayISO()) {
   const goal = data.goals.find((g) => g.id === id && g.year)

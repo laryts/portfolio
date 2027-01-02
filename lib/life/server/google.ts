@@ -15,6 +15,7 @@ export interface CalendarEvent {
   date: string // YYYY-MM-DD (data de início, no fuso do Google)
   startAt?: string // ISO, para eventos com horário
   endAt?: string
+  endDate?: string // só em eventos de dia inteiro; o Google manda o dia seguinte ao último
   link?: string
 }
 
@@ -133,10 +134,29 @@ async function accessToken(): Promise<string> {
   return body.access_token
 }
 
+interface GoogleItem {
+  id: string
+  iCalUID?: string
+  status?: string
+  summary?: string
+  htmlLink?: string
+  start?: { date?: string; dateTime?: string }
+  end?: { date?: string; dateTime?: string }
+}
+
+/** As agendas que ela deixa marcadas no Google (a principal, compartilhadas, aniversários...). */
+async function calendarIds(apiBase: string, headers: HeadersInit): Promise<string[]> {
+  const res = await fetch(`${apiBase}/calendar/v3/users/me/calendarList?maxResults=100`, { headers, cache: "no-store" })
+  if (!res.ok) return ["primary"]
+  const body = (await res.json()) as { items?: Array<{ id: string; selected?: boolean; primary?: boolean }> }
+  const ids = (body.items ?? []).filter((c) => c.selected || c.primary).map((c) => (c.primary ? "primary" : c.id))
+  return ids.length ? ids.slice(0, 15) : ["primary"]
+}
+
 /** Eventos entre duas datas (YYYY-MM-DD, fim exclusivo), já normalizados. */
 export async function listEvents(fromIso: string, toIso: string): Promise<CalendarEvent[]> {
   const c = config()
-  const token = await accessToken()
+  const headers = { Authorization: `Bearer ${await accessToken()}` }
   const params = new URLSearchParams({
     timeMin: `${fromIso}T00:00:00Z`,
     timeMax: `${toIso}T00:00:00Z`,
@@ -144,28 +164,32 @@ export async function listEvents(fromIso: string, toIso: string): Promise<Calend
     orderBy: "startTime",
     maxResults: "250",
   })
-  const res = await fetch(`${c.apiBase}/calendar/v3/calendars/primary/events?${params.toString()}`, {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  })
-  if (!res.ok) throw new Error(`Google Calendar respondeu ${res.status}`)
-  const body = (await res.json()) as {
-    items?: Array<{
-      id: string
-      status?: string
-      summary?: string
-      htmlLink?: string
-      start?: { date?: string; dateTime?: string }
-      end?: { date?: string; dateTime?: string }
-    }>
-  }
+  const lists = await Promise.all(
+    (await calendarIds(c.apiBase, headers)).map(async (id) => {
+      const res = await fetch(`${c.apiBase}/calendar/v3/calendars/${encodeURIComponent(id)}/events?${params.toString()}`, {
+        headers,
+        cache: "no-store",
+      })
+      // Uma agenda secundária com problema não derruba as outras.
+      if (!res.ok) {
+        if (id === "primary") throw new Error(`Google Calendar respondeu ${res.status}`)
+        return []
+      }
+      return ((await res.json()) as { items?: GoogleItem[] }).items ?? []
+    })
+  )
+
   const events: CalendarEvent[] = []
-  for (const item of body.items ?? []) {
+  const seen = new Set<string>() // o mesmo convite pode estar em duas agendas
+  for (const item of lists.flat()) {
     if (item.status === "cancelled") continue
     const allDay = !!item.start?.date && !item.start?.dateTime
     const startAt = item.start?.dateTime
     const date = allDay ? item.start?.date : startAt?.slice(0, 10)
     if (!date) continue
+    const key = `${item.iCalUID ?? item.id}:${item.start?.dateTime ?? item.start?.date}`
+    if (seen.has(key)) continue
+    seen.add(key)
     events.push({
       id: item.id,
       title: item.summary || "(sem título)",
@@ -173,8 +197,9 @@ export async function listEvents(fromIso: string, toIso: string): Promise<Calend
       date,
       startAt: allDay ? undefined : startAt,
       endAt: allDay ? undefined : item.end?.dateTime,
+      endDate: allDay ? item.end?.date : undefined,
       link: item.htmlLink,
     })
   }
-  return events
+  return events.sort((a, b) => (a.startAt ?? a.date).localeCompare(b.startAt ?? b.date))
 }

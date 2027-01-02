@@ -7,7 +7,7 @@ import { env } from "@/lib/life/server/env"
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
-/** Chamado pelo cron da Vercel (vercel.json) com o CRON_SECRET. */
+/** Manhã: chamado pelo cron da Vercel (vercel.json) com o CRON_SECRET. */
 export async function GET(request: NextRequest) {
   const secret = env("CRON_SECRET")
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   }
   const chatId = env("TELEGRAM_CHAT_ID")
   if (!chatId) return NextResponse.json({ skipped: "TELEGRAM_CHAT_ID não configurado" })
-  await sendBriefing(chatId)
+  await sendBriefing(chatId, { buttons: false })
   if (parseISO(today()).getDay() === 0) await sendPlan(chatId)
   return NextResponse.json({ ok: true })
 }

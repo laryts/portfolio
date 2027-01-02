@@ -8,9 +8,9 @@ import { AddButton, AreaBadge, Card, Empty, Field, PageHeader, ProgressBar, Segm
 import { RowActions, emptyToUndef, parseFloatSafe } from "./shared"
 import { useUpdatePlan, YearBoard } from "./year-board"
 import { WeekDots, weekMessage } from "./year-shared"
-import { AREAS, AREA_IDS, MAX_FOCUS, type AreaId, type Goal, type MonthReview } from "@/lib/life/types"
+import { AREAS, AREA_IDS, MAX_FOCUS, type AreaId, type Goal, type GoalAsk, type MonthReview } from "@/lib/life/types"
 import { addDays, formatDayShort, formatMonthTitle, shiftMonth, startOfWeek, todayISO } from "@/lib/life/dates"
-import { daysUntilYear, goalsOfYear, pendingReview, planOf, planYear, weekProgress, yearSummary } from "@/lib/life/year"
+import { askOf, daysUntilYear, goalsOfYear, pendingReview, planOf, planYear, weekProgress, yearSummary } from "@/lib/life/year"
 import { reminderCalendar } from "@/lib/life/ics"
 
 type Tab = "semana" | "mural" | "ano"
@@ -20,6 +20,7 @@ function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolea
   const [title, setTitle] = React.useState("")
   const [step, setStep] = React.useState("")
   const [perWeek, setPerWeek] = React.useState(2)
+  const [ask, setAsk] = React.useState<GoalAsk | undefined>(undefined)
   const [why, setWhy] = React.useState("")
   const [area, setArea] = React.useState<AreaId>("pessoal")
   const [target, setTarget] = React.useState("")
@@ -30,6 +31,7 @@ function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolea
     setTitle(goal?.title ?? "")
     setStep(goal?.step ?? "")
     setPerWeek(goal?.perWeek ?? 2)
+    setAsk(goal?.ask)
     setWhy(goal?.why ?? "")
     setArea(goal?.area ?? "pessoal")
     setTarget(goal?.target ? String(goal.target) : "")
@@ -45,6 +47,7 @@ function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolea
       title: title.trim(),
       step: emptyToUndef(step),
       perWeek,
+      ask,
       why: emptyToUndef(why),
       area,
       target: Math.max(0, parseFloatSafe(target, 0)),
@@ -79,6 +82,18 @@ function GoalSheet({ open, onOpenChange, goal, year, focusFull }: { open: boolea
         <div>
           <p className="l-label">Quantas vezes por semana?</p>
           <Segmented<number> label="Vezes por semana" value={perWeek} onChange={setPerWeek} options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: `${n}x` }))} />
+        </div>
+        <div>
+          <p className="l-label">Quando o bot pergunta se você fez?</p>
+          <Segmented<GoalAsk>
+            label="Quando perguntar"
+            value={askOf({ ask, title, step })}
+            onChange={setAsk}
+            options={[
+              { value: "noite", label: "Toda noite" },
+              { value: "domingo", label: "Só no domingo" },
+            ]}
+          />
         </div>
         <Field label="Por que isso importa?" hint="Opcional. Ajuda nos dias sem vontade.">
           <TextInput value={why} maxLength={160} onChange={(e) => setWhy(e.target.value)} />

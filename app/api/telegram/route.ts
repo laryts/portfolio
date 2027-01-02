@@ -2,6 +2,7 @@ import { timingSafeEqual } from "crypto"
 import { after, NextResponse, type NextRequest } from "next/server"
 import { readRaw, writeRaw } from "@/lib/life/server/store"
 import { env } from "@/lib/life/server/env"
+import type { Button } from "@/lib/life/assistant/briefing"
 import { handleButton, handleMessage, send } from "@/lib/life/assistant/telegram"
 
 export const dynamic = "force-dynamic"
@@ -10,7 +11,7 @@ export const maxDuration = 60
 interface Update {
   update_id: number
   message?: { text?: string; chat: { id: number; type: string } }
-  callback_query?: { id: string; data?: string; message?: { message_id: number; chat: { id: number; type: string } } }
+  callback_query?: { id: string; data?: string; message?: { message_id: number; chat: { id: number; type: string }; reply_markup?: { inline_keyboard: Button[][] } } }
 }
 
 function validSecret(received: string | null): boolean {
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
     try {
       const button = update.callback_query
       if (button?.data && button.message) {
-        await handleButton({ id: button.id, data: button.data, chatId: chat.id, messageId: button.message.message_id })
+        await handleButton({ id: button.id, data: button.data, chatId: chat.id, messageId: button.message.message_id, keyboard: button.message.reply_markup?.inline_keyboard })
       } else if (update.message?.text) {
         await handleMessage(chat.id, update.message.text)
       } else if (update.message) {

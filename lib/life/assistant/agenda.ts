@@ -33,7 +33,9 @@ export async function agenda(data: LifeData, from: string, days: number): Promis
       // Um dia de folga de cada lado, porque a busca do Google é em UTC.
       for (const e of await listEvents(addDays(from, -1), addDays(last, 2))) {
         if (!e.startAt) {
-          if (inRange(e.date)) items.push({ date: e.date, title: e.title })
+          // Evento de vários dias (viagem, por exemplo) aparece em cada um deles.
+          const end = e.endDate && e.endDate > e.date ? e.endDate : addDays(e.date, 1)
+          for (let d = e.date > from ? e.date : from; d < end && d <= last; d = addDays(d, 1)) items.push({ date: d, title: e.title })
           continue
         }
         const start = localParts(new Date(e.startAt))

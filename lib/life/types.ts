@@ -48,10 +48,12 @@ export interface Goal {
   step?: string // menor passo possível
   perWeek?: number // 1–7
   focus?: boolean // no máximo MAX_FOCUS por ano
+  ask?: GoalAsk // quando o assistente pergunta se foi feito
   checks?: string[] // dias em que o passo foi feito
 }
 
 export const MAX_FOCUS = 3
+export type GoalAsk = "noite" | "domingo"
 
 export type BoardKind = "visao" | "mood"
 
