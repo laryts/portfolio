@@ -258,6 +258,8 @@ export function addMinutes(time: string, minutes: number): string {
 
 const nextDay = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
 
+const REMINDERS = { useDefault: false, overrides: [{ method: "popup", minutes: 0 }] }
+
 function toGoogleBody(input: EventInput) {
   if (input.allDay) {
     // No Google, o fim de um evento de dia inteiro é exclusivo: um dia depois do último.
@@ -270,6 +272,8 @@ function toGoogleBody(input: EventInput) {
     summary: input.title,
     start: { dateTime: `${input.date}T${time}:00`, timeZone },
     end: { dateTime: `${input.date}T${end}:00`, timeZone },
+    // Aviso no horário exato, sem depender do padrão da agenda.
+    reminders: REMINDERS,
   }
 }
 
