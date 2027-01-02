@@ -3,6 +3,7 @@ import { addDays, parseISO, startOfWeek } from "../dates"
 import { uid } from "../format"
 import { goalsOfYear } from "../year"
 import { habitWeek } from "../goals"
+import { addMinutes, createGoogleEvent } from "../server/google"
 import { loadLifeData, mutateLifeData, readRaw, writeRaw } from "../server/store"
 import type { Habit, LifeData } from "../types"
 import { agenda, freeSlots, hhmm, type Busy, type GoogleState } from "./agenda"
@@ -191,10 +192,21 @@ export async function answerProposal(action: string, planId: string, index: numb
   let notice: string
   if (action === "a") {
     item.status = "aceita"
-    await mutateLifeData((d) => {
-      d.events.unshift({ id: uid(), title: item.step, date: item.date, time: item.time, area: d.habits.find((h) => h.id === item.goalId)?.area ?? "pessoal" })
-    })
-    notice = "Marcado no calendário"
+    // Com o Google conectado (e com permissão de escrita), o horário vai para lá; senão, fica no /life.
+    let onGoogle = false
+    let needsReconnect = false
+    try {
+      await createGoogleEvent({ title: item.step, allDay: false, date: item.date, time: item.time, endTime: addMinutes(item.time, DURATION) })
+      onGoogle = true
+    } catch (error) {
+      needsReconnect = error instanceof Error && error.message === "NEEDS_WRITE"
+    }
+    if (!onGoogle) {
+      await mutateLifeData((d) => {
+        d.events.unshift({ id: uid(), title: item.step, date: item.date, time: item.time, area: d.habits.find((h) => h.id === item.goalId)?.area ?? "pessoal" })
+      })
+    }
+    notice = onGoogle ? "Marcado no Google Calendar" : needsReconnect ? "Marcado só no /life: reconecte o Google para escrever nele" : "Marcado no calendário"
   } else {
     const { items } = await agenda(data, plan.week, 7)
     const used = new Set([...item.tried, ...plan.items.map((p) => `${p.date} ${p.time}`)])

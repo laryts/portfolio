@@ -72,14 +72,14 @@ Mural, palavra, carta e revisões ficam em `years` (tabela `life_meta`); as foto
 
 ## Google Calendar
 
-Mostra seus eventos do Google Calendar no `/life` (calendário, agenda do Hoje). É somente leitura:
-os eventos não são copiados para o app, são buscados a cada abertura.
+Mostra seus eventos do Google Calendar no `/life` (calendário, agenda do Hoje). Você pode criar, editar e excluir eventos direto no Google, pela aba **Calendário**. Os eventos não são copiados para o app: são buscados a cada abertura.
+Quem conectou antes da permissão de escrita precisa reconectar (o botão aparece na janela do evento).
 
 ### Configurar no Google Cloud (uma vez)
 
 1. Em console.cloud.google.com, crie um projeto e ative a **Google Calendar API** (APIs & Services → Library).
-2. Em **OAuth consent screen**, escolha *External*, dê um nome ao app e adicione o escopo
-   `.../auth/calendar.readonly`. Inclua o seu e-mail como *test user*.
+2. Em **OAuth consent screen**, escolha *External*, dê um nome ao app e adicione os escopos
+   `.../auth/calendar.events` e `.../auth/calendar.calendarlist.readonly`. Inclua o seu e-mail como *test user*.
    Recomendo publicar o app (*Publish app*): em modo de teste o Google expira o acesso a cada 7 dias.
 3. Em **Credentials → Create credentials → OAuth client ID**, tipo *Web application*, e em
    *Authorized redirect URIs* adicione:
@@ -133,7 +133,7 @@ Todo dia de manhã chega o resumo, com botões para marcar passos e hábitos.
 - **Hábitos:** `/habito nome` cria, `/habitos` apaga (com confirmação) e renomear é só pedir.
 - **Agenda:** a conversa consulta o calendário do app e o Google Calendar (se conectado em **Calendário**).
 - **Rotina:** conte preferências ("treino de manhã não funciona"). `/rotina` mostra e apaga; também aparece em **Meu ano**.
-- **Semana:** o que for aceito na proposta entra no calendário do `/life` (não no Google, que é só leitura).
+- **Semana:** o que for aceito na proposta entra no calendário do `/life` (com o Google conectado e com permissão de escrita, vai para o Google Calendar).
 
 ## Sincronização
 

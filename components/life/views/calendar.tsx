@@ -2,7 +2,9 @@
 
 import * as React from "react"
 import { CalendarDays, ChevronLeft, ChevronRight, Clock, Link2, RefreshCw } from "lucide-react"
-import { googleLocalDate, googleLocalTime, useGoogleCalendar } from "../google-calendar"
+import { googleLocalDate, googleLocalTime, useGoogleCalendar, type CalendarEvent } from "../google-calendar"
+import { GoogleEventSheet } from "./google-event-sheet"
+import { Pencil } from "lucide-react"
 import { useLife } from "../store"
 import { AREAS, AREA_IDS, type AreaId, type CalEvent } from "@/lib/life/types"
 import { daysInMonth, formatMonthTitle, monthKey, parseISO, shiftMonth, todayISO, toISO } from "@/lib/life/dates"
@@ -124,6 +126,7 @@ export function CalendarView() {
     }
     return map
   }, [google.events])
+  const [gSheet, setGSheet] = React.useState<{ open: boolean; event: CalendarEvent | null }>({ open: false, event: null })
   const [gFlash] = React.useState(() => (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("google") : null))
 
   const dayItems = React.useMemo(() => {
@@ -156,7 +159,14 @@ export function CalendarView() {
         eyebrow="Dia a dia"
         title="Calendário"
         description="Eventos, prazos, lembretes e viagens num só lugar."
-        action={<AddButton label="Compromisso" onClick={() => setSheet({ open: true, event: null })} />}
+        action={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {google.status === "connected" && (
+              <button type="button" className="l-btn l-btn-ghost l-focus" onClick={() => setGSheet({ open: true, event: null })}>Evento no Google</button>
+            )}
+            <AddButton label="Compromisso" onClick={() => setSheet({ open: true, event: null })} />
+          </div>
+        }
       />
 
       <GoogleBar status={google.status} error={google.error} onReload={google.reload} onDisconnect={google.disconnect} notice={gFlash ? googleNotice[gFlash] : undefined} />
@@ -247,6 +257,11 @@ export function CalendarView() {
                       {googleLocalTime(e) ? <><Clock className="h-3 w-3" aria-hidden /> {googleLocalTime(e)}</> : "dia inteiro"} · Google Calendar
                     </p>
                   </div>
+                  {google.status === "connected" && (
+                    <button type="button" className="l-btn-icon l-focus" aria-label={`Editar ${e.title} no Google`} onClick={() => setGSheet({ open: true, event: e })}>
+                      <Pencil className="h-4 w-4" aria-hidden />
+                    </button>
+                  )}
                   {e.link && (
                     <a href={e.link} target="_blank" rel="noopener noreferrer" className="l-btn-icon l-focus" aria-label={`Abrir ${e.title} no Google Calendar`}>
                       <Link2 className="h-4 w-4" aria-hidden />
@@ -300,6 +315,13 @@ export function CalendarView() {
         event={sheet.event}
         defaultDate={selected}
       />
+      <GoogleEventSheet
+        open={gSheet.open}
+        onOpenChange={(open) => setGSheet((s) => ({ ...s, open }))}
+        event={gSheet.event}
+        defaultDate={selected}
+        onSaved={google.reload}
+      />
     </div>
   )
 }
@@ -321,7 +343,7 @@ function GoogleBar({
   return (
     <div className="l-card mb-4 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
       {notice && <p className="font-semibold">{notice}</p>}
-      {!notice && status === "connected" && <p className="l-ink-2">Mostrando também seu Google Calendar (somente leitura).</p>}
+      {!notice && status === "connected" && <p className="l-ink-2">Mostrando também seu Google Calendar. Você pode criar, editar e excluir eventos.</p>}
       {!notice && status === "loading" && <p className="l-muted">Buscando seus eventos do Google…</p>}
       {!notice && status === "error" && <p role="alert" style={{ color: "var(--l-danger)" }}>{error ?? "Não consegui atualizar o Google Calendar."}</p>}
       {!notice && status === "disconnected" && <p className="l-ink-2">Quer ver seus eventos do Google aqui?</p>}
