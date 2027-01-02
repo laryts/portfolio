@@ -17,14 +17,28 @@ export async function telegram(method: string, body: Record<string, unknown>): P
   const token = env("TELEGRAM_BOT_TOKEN")
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN não configurado")
   const base = process.env.TELEGRAM_API_BASE || "https://api.telegram.org"
-  const res = await fetch(`${base}/bot${token}/${method}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
-  })
-  // O token faz parte da URL: nunca registrar a URL em erros.
-  if (!res.ok) throw new Error(`Telegram ${method} respondeu ${res.status}`)
+  // Falha de rede ("fetch failed") costuma passar sozinha: tenta de novo. Resposta de erro da API não se repete.
+  for (let attempt = 1; ; attempt++) {
+    let res: Response
+    try {
+      res = await fetch(`${base}/bot${token}/${method}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+      })
+    } catch (error) {
+      if (attempt < 3) {
+        await new Promise((done) => setTimeout(done, 400 * attempt))
+        continue
+      }
+      // O token faz parte da URL: nunca registrar a URL em erros.
+      throw new Error(`Telegram ${method} sem conexão: ${error instanceof Error ? error.message : "erro"}`)
+    }
+    // O token faz parte da URL: nunca registrar a URL em erros.
+    if (!res.ok) throw new Error(`Telegram ${method} respondeu ${res.status}`)
+    return
+  }
 }
 
 export async function send(chatId: string | number, text: string, keyboard: Button[][] = []): Promise<void> {
